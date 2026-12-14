@@ -1,0 +1,4201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Rapor &amp; Sertifikat Tahfizh Al-Qur'an — MTs Muhammadiyah Penyasawan</title>
+  <!-- Konfigurasi Terpisah -->
+  <script src="config.js"></script>
+  <!-- SheetJS (XLSX) CDN untuk Export Excel -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- QRCode Generator (SVG Vector untuk Sertifikat) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <!-- Aturan @page dinamis (Portrait untuk Rapor, Landscape untuk Sertifikat) -->
+  <style id="dynamic-print-page">
+    @page {
+      size: A4 portrait;
+      margin: 10mm;
+    }
+  </style>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-light: #ccfbf1;
+      --gold: #c59b27;
+      --gold-dark: #9a6b16;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #16a34a;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* ================= PUBLIC QR VERIFICATION SCREEN ================= */
+    #public-verify-screen {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #0f5c54 0%, #115e59 55%, #0f172a 100%);
+    }
+
+    .verify-card {
+      background: #fffdf9;
+      width: 100%;
+      max-width: 560px;
+      border-radius: 16px;
+      border: 3px solid var(--gold);
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .verify-card-header {
+      background: #0f5c54;
+      color: #ffffff;
+      padding: 20px 22px;
+      text-align: center;
+      border-bottom: 3px solid var(--gold);
+    }
+
+    .verify-card-header .arab {
+      font-size: 1.15rem;
+      color: #fde68a;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+
+    .verify-card-header h2 {
+      font-size: 1.05rem;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+    }
+
+    .verify-card-header p {
+      font-size: 0.78rem;
+      opacity: 0.9;
+      margin-top: 3px;
+    }
+
+    .verify-card-body {
+      padding: 22px;
+    }
+
+    .verify-status-box {
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .verify-status-box.valid {
+      background: #ecfdf5;
+      border: 2px solid #10b981;
+      color: #065f46;
+    }
+
+    .verify-status-box.invalid {
+      background: #fef2f2;
+      border: 2px solid #ef4444;
+      color: #991b1b;
+    }
+
+    .verify-status-box.loading {
+      background: #f0fdfa;
+      border: 2px solid #5eead4;
+      color: #115e59;
+    }
+
+    .verify-detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    .verify-detail-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    .verify-detail-table td:first-child {
+      color: var(--muted);
+      width: 38%;
+    }
+
+    /* ================= LOGIN SCREEN ================= */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #0f172a 100%);
+    }
+
+    .login-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 430px;
+      border-radius: 14px;
+      padding: 28px 26px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+    }
+
+    .login-header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .login-logo {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 12px;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+
+    .login-header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .login-header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .login-alert {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrap input {
+      padding-right: 42px;
+    }
+
+    .toggle-pass-btn {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      color: var(--muted);
+      padding: 4px;
+    }
+
+    .server-config-toggle {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.82rem;
+    }
+
+    .server-config-toggle summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-weight: 600;
+      user-select: none;
+    }
+
+    /* ================= TOP NAVBAR ================= */
+    #app-wrapper {
+      display: none;
+    }
+
+    .navbar {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .brand h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      opacity: 0.92;
+    }
+
+    .nav-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .user-badge {
+      background: rgba(15, 23, 42, 0.28);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .sync-pill {
+      background: rgba(255,255,255,0.16);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    .sync-dot.busy {
+      background: #facc15;
+    }
+
+    .sync-dot.err {
+      background: #f87171;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.87rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+
+    .btn-gold {
+      background: #b48327;
+      color: white;
+    }
+    .btn-gold:hover:not(:disabled) {
+      background: #926718;
+    }
+
+    .btn-white {
+      background: white;
+      color: var(--primary-dark);
+    }
+    .btn-white:hover:not(:disabled) {
+      background: #f8fafc;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+    .btn-success:hover:not(:disabled) {
+      background: #15803d;
+    }
+
+    .btn-warning {
+      background: var(--warning);
+      color: white;
+    }
+    .btn-warning:hover:not(:disabled) {
+      background: #b45309;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: #b91c1c;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
+    /* MAIN CONTAINER */
+    .container {
+      max-width: 1220px;
+      margin: 22px auto;
+      padding: 0 16px 60px;
+    }
+
+    /* CLASS BAR */
+    .class-bar {
+      background: #ffffff;
+      border: 1.5px solid #99f6e4;
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 1px 4px rgba(15, 118, 110, 0.08);
+    }
+
+    .class-selector-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .class-selector-group label {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--primary-dark);
+    }
+
+    .class-selector-group select {
+      width: auto;
+      min-width: 240px;
+      font-weight: 700;
+      border-color: var(--primary);
+      background: #f0fdfa;
+      color: var(--primary-dark);
+    }
+
+    .musyrif-chip {
+      font-size: 0.84rem;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+
+    .lock-banner {
+      background: #fef3c7;
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: white;
+      border: 1.5px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .tab-content {
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
+
+    /* CARDS & STATS */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .stat-card .label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .stat-card .value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .card-title {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* TABLE */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+
+    table.data-table th,
+    table.data-table td {
+      padding: 10px 11px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+    }
+
+    table.data-table th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    table.data-table tr:hover {
+      background: #f8fafc;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 700;
+    }
+
+    .badge-a { background: #dcfce7; color: #166534; }
+    .badge-b { background: #fef9c3; color: #854d0e; }
+    .badge-c { background: #fee2e2; color: #991b1b; }
+    .badge-gold { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+
+    /* FORM ELEMENTS */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="url"],
+    input[type="number"],
+    select {
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      width: 100%;
+      background: white;
+      color: var(--text);
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    input.input-error {
+      border-color: var(--danger);
+      background: #fef2f2;
+    }
+
+    /* CLASS MANAGER ROWS */
+    .kelas-row {
+      display: grid;
+      grid-template-columns: 44px 1.2fr 2fr 90px 44px;
+      gap: 10px;
+      align-items: center;
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 8px;
+    }
+
+    /* USER MANAGER CARDS */
+    .user-item-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .user-item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .class-checkbox-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .class-check-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: white;
+      border: 1px solid #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
+      .kelas-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* SURAH ROWS IN FORM */
+    .surah-row {
+      display: grid;
+      grid-template-columns: 36px 2fr 1fr 1fr 1fr 42px;
+      gap: 8px;
+      align-items: center;
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 720px) {
+      .surah-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .surah-row .surah-no {
+        grid-column: span 2;
+        font-weight: bold;
+      }
+      .surah-row .surah-select {
+        grid-column: span 2;
+      }
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: white;
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.22);
+    }
+
+    .modal-box.modal-sm {
+      max-width: 480px;
+    }
+
+    .search-bar {
+      max-width: 280px;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: white;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.22);
+      z-index: 300;
+      display: none;
+    }
+
+    .superadmin-only {
+      display: none;
+    }
+
+    /* ================= PRINT AREA ================= */
+    #print-area {
+      display: none;
+    }
+
+    .rapor-preview-wrapper {
+      background: #cbd5e1;
+      padding: 20px;
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+
+    /* ================= RAPOR A4 PORTRAIT ================= */
+    .rapor-page {
+      width: 210mm;
+      min-height: 280mm;
+      background: white;
+      margin: 0 auto 24px auto;
+      padding: 16mm 18mm;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      color: #000;
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      position: relative;
+    }
+
+    .rapor-header {
+      text-align: center;
+      font-weight: bold;
+      line-height: 1.35;
+      margin-bottom: 18px;
+      text-transform: uppercase;
+    }
+
+    .rapor-header div:nth-child(1) { font-size: 14pt; }
+    .rapor-header div:nth-child(2) { font-size: 13pt; }
+    .rapor-header div:nth-child(3) { font-size: 13pt; }
+    .rapor-header div:nth-child(4) { font-size: 12pt; }
+
+    .rapor-meta {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 11.5pt;
+      font-weight: bold;
+    }
+
+    .rapor-meta td {
+      padding: 3px 4px;
+      vertical-align: top;
+    }
+
+    .rapor-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+      font-size: 11.5pt;
+    }
+
+    .rapor-table th,
+    .rapor-table td {
+      border: 1.5px solid #000;
+      padding: 6px 8px;
+    }
+
+    .rapor-table th {
+      text-align: center;
+      font-weight: bold;
+      background: #f2f2f2;
+    }
+
+    .text-center { text-align: center; }
+    .font-bold { font-weight: bold; }
+
+    .rapor-bottom-grid {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-top: 18px;
+      margin-bottom: 24px;
+    }
+
+    .rapor-adab-table {
+      width: 42%;
+      border-collapse: collapse;
+      font-size: 11.5pt;
+    }
+
+    .rapor-adab-table th,
+    .rapor-adab-table td {
+      border: 1.5px solid #000;
+      padding: 6px 8px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .rapor-absen-table {
+      width: 48%;
+      border-collapse: collapse;
+      font-size: 11.5pt;
+    }
+
+    .rapor-absen-table th,
+    .rapor-absen-table td {
+      border: 1.5px solid #000;
+      padding: 5px 8px;
+    }
+
+    .rapor-ttd {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      font-size: 11.5pt;
+    }
+
+    .rapor-ttd td {
+      width: 33.33%;
+      text-align: center;
+      vertical-align: top;
+      padding: 4px;
+    }
+
+    .ttd-space {
+      height: 68px;
+    }
+
+    .ttd-name {
+      font-weight: bold;
+      text-decoration: underline;
+    }
+
+    /* ================= SERTIFIKAT TAHFIZH A4 LANDSCAPE ================= */
+    .cert-page {
+      width: 297mm;
+      height: 210mm;
+      background: #fffdf7;
+      position: relative;
+      padding: 8mm;
+      margin: 0 auto 24px auto;
+      overflow: hidden;
+      box-shadow: 0 6px 22px rgba(0,0,0,0.18);
+      font-family: 'Georgia', 'Times New Roman', serif;
+      color: #1e293b;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .cert-border-outer {
+      width: 281mm;
+      height: 194mm;
+      border: 3.5pt solid #0f5c54;
+      padding: 2mm;
+      position: relative;
+    }
+
+    .cert-border-gold {
+      width: 100%;
+      height: 100%;
+      border: 1.8pt solid #c59b27;
+      padding: 1.8mm;
+      position: relative;
+    }
+
+    .cert-border-inner {
+      width: 100%;
+      height: 100%;
+      border: 0.8pt solid #0f5c54;
+      padding: 6mm 14mm 5mm 14mm;
+      position: relative;
+      text-align: center;
+      background-color: #fffef9;
+    }
+
+    .cert-corner {
+      position: absolute;
+      width: 22mm;
+      height: 22mm;
+      z-index: 2;
+    }
+    .cert-corner-tl { top: 1.5mm; left: 1.5mm; }
+    .cert-corner-tr { top: 1.5mm; right: 1.5mm; transform: scaleX(-1); }
+    .cert-corner-bl { bottom: 1.5mm; left: 1.5mm; transform: scaleY(-1); }
+    .cert-corner-br { bottom: 1.5mm; right: 1.5mm; transform: scale(-1, -1); }
+
+    .cert-watermark {
+      position: absolute;
+      top: 48mm;
+      left: 88mm;
+      width: 96mm;
+      height: 96mm;
+      opacity: 0.05;
+      z-index: 1;
+    }
+
+    .cert-content-layer {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+    }
+
+    .cert-basmalah {
+      font-size: 15pt;
+      color: #0f5c54;
+      font-weight: bold;
+      line-height: 1.3;
+      margin-bottom: 1.5mm;
+    }
+
+    .cert-school-name {
+      font-size: 13pt;
+      font-weight: bold;
+      color: #0f5c54;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      line-height: 1.25;
+    }
+
+    .cert-school-sub {
+      font-size: 8.8pt;
+      color: #475569;
+      letter-spacing: 0.6px;
+      margin-top: 0.8mm;
+    }
+
+    .cert-title-block {
+      margin-top: 3.5mm;
+      margin-bottom: 3.5mm;
+    }
+
+    .cert-arabic-title {
+      font-size: 16pt;
+      color: #b48327;
+      font-weight: bold;
+      line-height: 1.3;
+      margin-bottom: 1mm;
+    }
+
+    .cert-main-title {
+      font-size: 22pt;
+      font-weight: bold;
+      color: #0f5c54;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+
+    .cert-number {
+      display: inline-block;
+      margin-top: 2mm;
+      padding: 1.2mm 8mm;
+      border-top: 0.9pt solid #c59b27;
+      border-bottom: 0.9pt solid #c59b27;
+      font-size: 9.5pt;
+      font-weight: bold;
+      color: #334155;
+      letter-spacing: 0.8px;
+    }
+
+    .cert-recipient-block {
+      margin-top: 2.5mm;
+      margin-bottom: 3.5mm;
+    }
+
+    .cert-given-to {
+      font-size: 10.5pt;
+      font-style: italic;
+      color: #475569;
+      margin-bottom: 2mm;
+    }
+
+    .cert-student-name {
+      font-size: 20pt;
+      font-weight: bold;
+      color: #0f172a;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      display: inline-block;
+      padding: 0 14mm 1.5mm 14mm;
+      border-bottom: 1.6pt solid #c59b27;
+      line-height: 1.15;
+    }
+
+    .cert-student-meta {
+      margin-top: 2mm;
+      font-size: 10pt;
+      font-weight: bold;
+      color: #0f5c54;
+      letter-spacing: 0.5px;
+    }
+
+    .cert-achievement-block {
+      margin: 0 auto;
+      width: 90%;
+    }
+
+    .cert-achievement-desc {
+      font-size: 10.5pt;
+      line-height: 1.45;
+      color: #1e293b;
+      margin-bottom: 3.5mm;
+    }
+
+    .cert-surah-highlight {
+      font-weight: bold;
+      color: #0f5c54;
+    }
+
+    .cert-predicate-table {
+      width: 195mm;
+      margin: 0 auto 3.5mm auto;
+      border-collapse: collapse;
+      background-color: #f0fdfa;
+      border: 1.5pt solid #c59b27;
+    }
+
+    .cert-predicate-table td {
+      padding: 2.5mm 4mm;
+      text-align: center;
+      vertical-align: middle;
+      border-right: 1pt solid #c59b27;
+    }
+
+    .cert-predicate-table td:last-child {
+      border-right: none;
+    }
+
+    .cert-metric-label {
+      font-size: 7.8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: #475569;
+      font-weight: bold;
+      margin-bottom: 1mm;
+    }
+
+    .cert-metric-value {
+      font-size: 13.5pt;
+      font-weight: bold;
+      color: #0f5c54;
+    }
+
+    .cert-predicate-value {
+      font-size: 14pt;
+      font-weight: bold;
+      color: #9a6b16;
+      letter-spacing: 0.8px;
+    }
+
+    .cert-prayer-text {
+      font-size: 9.3pt;
+      font-style: italic;
+      color: #475569;
+      margin-bottom: 3.5mm;
+    }
+
+    .cert-sig-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10pt;
+      margin-top: 0.5mm;
+    }
+
+    .cert-sig-table td {
+      text-align: center;
+      vertical-align: top;
+      padding: 0 3mm;
+    }
+
+    .cert-sig-space {
+      height: 15mm;
+    }
+
+    .cert-sig-name {
+      font-weight: bold;
+      text-decoration: underline;
+      color: #0f172a;
+      font-size: 10pt;
+    }
+
+    .cert-sig-role {
+      font-size: 8.8pt;
+      color: #475569;
+      margin-top: 0.6mm;
+    }
+
+    .cert-qr-wrap {
+      display: inline-block;
+      text-align: center;
+      margin-top: 0.5mm;
+    }
+
+    .cert-qr-frame {
+      display: inline-block;
+      padding: 1.2mm;
+      background: #ffffff;
+      border: 1.3pt solid #c59b27;
+      box-shadow: 0 1px 3px rgba(15, 92, 84, 0.12);
+      line-height: 0;
+    }
+
+    .cert-qr-caption {
+      font-size: 6.5pt;
+      font-weight: bold;
+      color: #0f5c54;
+      letter-spacing: 0.5px;
+      margin-top: 1mm;
+      text-transform: uppercase;
+    }
+
+    .cert-qr-subcaption {
+      font-size: 5.8pt;
+      font-style: italic;
+      color: #64748b;
+      margin-top: 0.2mm;
+    }
+
+    .cert-draft-ribbon {
+      position: absolute;
+      top: 12mm;
+      right: -34mm;
+      width: 110mm;
+      background: rgba(217, 119, 6, 0.9);
+      color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 8pt;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 3px 0;
+      transform: rotate(35deg);
+      z-index: 20;
+      text-align: center;
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+      .rapor-page {
+        box-shadow: none;
+        margin: 0;
+        width: 100%;
+        min-height: auto;
+        page-break-after: always;
+        break-after: page;
+        padding: 10mm 12mm;
+      }
+      .rapor-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .cert-page {
+        box-shadow: none;
+        margin: 0;
+        width: 297mm;
+        height: 210mm;
+        page-break-after: always;
+        break-after: page;
+      }
+      .cert-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= PORTAL VERIFIKASI QR PUBLIK (TANPA LOGIN) ================= -->
+  <div id="public-verify-screen">
+    <div class="verify-card">
+      <div class="verify-card-header">
+        <div class="arab">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+        <h2 id="pub-verify-school">MTs MUHAMMADIYAH PENYASAWAN</h2>
+        <p>PORTAL VERIFIKASI KEASLIAN SERTIFIKAT TAHFIZH AL-QUR'AN</p>
+      </div>
+      <div class="verify-card-body">
+        <div id="pub-verify-status" class="verify-status-box loading">
+          <div style="font-size:28px; margin-bottom:6px;">⏳</div>
+          <strong>Memeriksa Keaslian Sertifikat...</strong>
+          <div style="font-size:0.83rem; margin-top:4px;">Menghubungi pangkalan data resmi madrasah...</div>
+        </div>
+
+        <div id="pub-verify-details"></div>
+
+        <div style="margin-top:18px; padding-top:14px; border-top:1px dashed #cbd5e1; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="pub-manual-code" placeholder="Masukkan kode verifikasi (cth: THZ-8F3A9C21B4)" style="text-transform:uppercase; font-family:monospace;" />
+            <button type="button" class="btn btn-primary" onclick="manualPublicVerify()">🔍 Cek</button>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="exitPublicVerifyToLogin()">
+            🔐 Masuk ke Panel Penilaian Musyrif / Admin
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= HALAMAN LOGIN MUSYRIF / ADMIN ================= -->
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo">📖</div>
+        <h1>E-Rapor &amp; Sertifikat Tahfizh</h1>
+        <p>Portal Terproteksi Musyrif &amp; Koordinator Tahfizh</p>
+      </div>
+
+      <div id="login-alert" class="login-alert"></div>
+
+      <form onsubmit="handleLogin(event)">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="login-user">Username Musyrif / Admin</label>
+          <input type="text" id="login-user" autocomplete="username" placeholder="Masukkan username Anda" required />
+        </div>
+        <div class="form-group" style="margin-bottom: 18px;">
+          <label for="login-pass">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="login-pass" autocomplete="current-password" placeholder="Masukkan password" required />
+            <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility('login-pass', this)" title="Tampilkan/Sembunyikan Password">👁️</button>
+          </div>
+        </div>
+        <button type="submit" id="btn-login" class="btn btn-primary" style="width: 100%; padding: 11px;">
+          🔐 Masuk ke Panel Penilaian
+        </button>
+      </form>
+
+      <div style="margin-top: 12px;">
+        <button type="button" class="btn btn-outline btn-sm" style="width:100%;" onclick="openPublicVerifyScreen('')">
+          🏅 Verifikasi Keaslian Sertifikat (Scan / Kode QR)
+        </button>
+      </div>
+
+      <details class="server-config-toggle" id="server-details">
+        <summary>⚙️ Konfigurasi URL Server (Google Apps Script)</summary>
+        <div style="margin-top: 10px;">
+          <label style="display:block; font-size:0.78rem; color:#475569; margin-bottom:4px;">
+            URL Web App Apps Script:
+          </label>
+          <input type="url" id="inp-gas-url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:0.82rem; margin-bottom:8px;" />
+          <button type="button" class="btn btn-outline btn-sm" style="width:100%;" onclick="saveGasUrlOverride()">
+            Simpan URL Server di Perangkat Ini
+          </button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ================= APLIKASI UTAMA (SETELAH LOGIN) ================= -->
+  <div id="app-wrapper">
+    <!-- NAVBAR -->
+    <header class="navbar">
+      <div class="brand">
+        <div class="brand-icon">📖</div>
+        <div>
+          <h1>E-Rapor &amp; Sertifikat Tahfizh Al-Qur'an</h1>
+          <p id="nav-subtitle">MTs Muhammadiyah Penyasawan • TP. 2025/2026</p>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <div class="user-badge" id="nav-user-badge">👤 Musyrif</div>
+        <div class="sync-pill" id="sync-status" title="Status koneksi ke Google Sheets">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-text">Tersinkron</span>
+        </div>
+        <button class="btn btn-white btn-sm" onclick="syncFromCloud()" title="Muat ulang data terbaru dari Google Sheets">🔄 Sinkron</button>
+        <button class="btn btn-white btn-sm" onclick="exportToExcel(false)">📊 Excel Kelas Ini</button>
+        <button class="btn btn-warning btn-sm" onclick="printAllRapor()">🖨️ Cetak Rapor</button>
+        <button class="btn btn-danger btn-sm" onclick="logoutAdmin()">🚪 Keluar</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- PEMILIH KELAS AKTIF -->
+      <div class="class-bar">
+        <div class="class-selector-group">
+          <label for="active-class-select">🏫 Kelas Anda:</label>
+          <select id="active-class-select" onchange="onActiveClassChange()"></select>
+          <button type="button" id="btn-toggle-lock" class="btn btn-outline btn-sm" onclick="handleToggleClassLock()">
+            🔒 Kunci Kelas (Final)
+          </button>
+          <button type="button" class="btn btn-outline btn-sm superadmin-only" onclick="goToClassManager()">
+            ⚙️ Kelola Kelas &amp; Guru
+          </button>
+        </div>
+        <div class="musyrif-chip">
+          Musyrif Kelas: <strong id="active-class-musyrif">-</strong>
+        </div>
+      </div>
+
+      <!-- BANNER STATUS TERKUNCI -->
+      <div class="lock-banner" id="class-lock-banner">
+        <div>
+          <strong>🔒 KELAS BERSTATUS TERKUNCI (FINAL):</strong> Input nilai baru, pengeditan, dan penghapusan santri pada kelas ini dinonaktifkan sementara untuk mencegah perubahan tidak sengaja.
+        </div>
+        <button type="button" class="btn btn-warning btn-sm" onclick="handleToggleClassLock()">🔓 Buka Kunci Kelas</button>
+      </div>
+
+      <!-- TABS -->
+      <div class="tabs">
+        <button class="tab-btn active" id="btn-tab-santri" onclick="switchTab('tab-santri', this)">1. Daftar Nilai Santri</button>
+        <button class="tab-btn" id="btn-tab-preview" onclick="switchTab('tab-preview', this)">2. Pratinjau Cetak Rapor (PDF)</button>
+        <button class="tab-btn" id="btn-tab-sertifikat" onclick="switchTab('tab-sertifikat', this)">3. Sertifikat Tahfizh &amp; QR</button>
+        <button class="tab-btn" id="btn-tab-trash" onclick="switchTab('tab-trash', this)">
+          4. Tong Sampah (<span id="trash-count-badge">0</span>)
+        </button>
+        <button class="tab-btn" id="btn-tab-pengaturan" onclick="switchTab('tab-pengaturan', this)">5. Pengaturan &amp; Akun</button>
+      </div>
+
+      <!-- TAB 1: DAFTAR SANTRI -->
+      <section id="tab-santri" class="tab-content active">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="label">Santri Kelas Ini</div>
+            <div class="value" id="stat-total">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Rata-Rata Kelas</div>
+            <div class="value" id="stat-avg">0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Nilai Tertinggi</div>
+            <div class="value" id="stat-max">0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Sertifikat Terbit (Kelas Ini)</div>
+            <div class="value" id="stat-cert-count">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <span class="card-title">Data Penilaian — <span id="table-class-label">Kelas</span></span>
+              <input type="text" id="search-input" class="search-bar" placeholder="Cari nama santri..." oninput="renderTable()" />
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary" id="btn-add-santri" onclick="openModal()">+ Tambah Santri Baru</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Nama Santri</th>
+                  <th>Surat yang Diuji</th>
+                  <th>Total Skor</th>
+                  <th>Rata-Rata</th>
+                  <th>Adab</th>
+                  <th>Absensi (S/I/A)</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="santri-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PRATINJAU RAPOR -->
+      <section id="tab-preview" class="tab-content">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Pratinjau Cetak Rapor A4 Portrait — <span id="preview-class-label">Kelas</span></div>
+              <p style="font-size:0.85rem; color:var(--muted);">Otomatis menggunakan identitas kelas &amp; musyrif yang sedang dipilih.</p>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <select id="preview-filter" onchange="renderPreview()" style="width:auto; min-width:230px;">
+                <option value="ALL">Tampilkan Semua Santri Kelas Ini</option>
+              </select>
+              <button class="btn btn-warning" onclick="printSelectedRapor()">🖨️ Cetak / Simpan PDF Rapor</button>
+            </div>
+          </div>
+          <div class="rapor-preview-wrapper" id="preview-container"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SERTIFIKAT TAHFIZH & QR VERIFIKASI -->
+      <section id="tab-sertifikat" class="tab-content">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🏅 Penerbitan &amp; Verifikasi QR Code Sertifikat — <span id="cert-class-label">Kelas</span></div>
+              <p style="font-size:0.85rem; color:var(--muted);">
+                Terbitkan nomor sertifikat resmi &amp; kode QR ke Google Sheets agar setiap sertifikat dapat dipindai keasliannya.
+              </p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-success" id="btn-issue-certs" onclick="handleIssueCertificates()">
+                📜 Terbitkan / Sinkronkan Nomor &amp; QR Kelas Ini
+              </button>
+              <button type="button" class="btn btn-gold" onclick="printSelectedCertificates()">
+                🖨️ Cetak Sertifikat (A4 Landscape)
+              </button>
+            </div>
+          </div>
+
+          <!-- Pengaturan Tampilan & Link QR -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; margin-bottom:16px; display:flex; flex-wrap:wrap; gap:12px; align-items:end; justify-content:space-between;">
+            <div class="form-group" style="min-width:240px; flex:1;">
+              <label for="cert-student-filter">Filter Santri Pratinjau / Cetak:</label>
+              <select id="cert-student-filter" onchange="renderCertificatePreview()">
+                <option value="ALL">Semua Santri Kelas Ini</option>
+              </select>
+            </div>
+            <div class="form-group" style="min-width:260px; flex:1;">
+              <label for="cert-qr-target-mode">Tujuan Tautan Pemindaian QR Code:</label>
+              <select id="cert-qr-target-mode" onchange="renderCertificatePreview()">
+                <option value="GAS">Langsung ke Server Google Apps Script (Selalu Aktif Online &amp; Offline)</option>
+                <option value="WEB">Portal Web Sekolah (URL Halaman ini / Domain Kustom + ?verify=...)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Tabel Status Penerbitan Sertifikat Kelas Ini -->
+          <div class="table-wrap" style="margin-bottom:20px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Nama Santri</th>
+                  <th>Nomor Sertifikat</th>
+                  <th>Kode Verifikasi QR</th>
+                  <th>Rata-Rata &amp; Predikat</th>
+                  <th>Status Keabsahan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="cert-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Pratinjau Visual Sertifikat A4 Landscape -->
+          <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:0.95rem; color:var(--primary-dark);">Pratinjau Desain Sertifikat (A4 Landscape — Siap Cetak):</strong>
+            <span style="font-size:0.82rem; color:var(--muted);">Pastikan mengaktifkan <em>Background Graphics / Grafis Latar Belakang</em> pada dialog cetak browser.</span>
+          </div>
+          <div class="rapor-preview-wrapper" id="cert-preview-container"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: TONG SAMPAH (RECYCLE BIN) -->
+      <section id="tab-trash" class="tab-content">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🗑️ Tong Sampah — Pemulihan Data Santri Terhapus</div>
+              <p style="font-size:0.85rem; color:var(--muted);">
+                Data santri yang dihapus tidak langsung hilang permanen. Anda dapat memulihkannya kembali ke kelas asalnya dengan sekali klik.
+              </p>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="syncFromCloud()">🔄 Segarkan Daftar</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Nama Santri</th>
+                  <th>Kelas</th>
+                  <th>Ringkasan Surat</th>
+                  <th>Rata-Rata</th>
+                  <th>Dihapus Oleh</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="trash-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: PENGATURAN MULTI-KELAS, AKUN GURU & KEAMANAN -->
+      <section id="tab-pengaturan" class="tab-content">
+        <!-- MANAJEMEN AKUN GURU / MUSYRIF (KHUSUS SUPERADMIN) -->
+        <div class="card superadmin-only" id="card-akun-guru">
+          <div class="card-header">
+            <div>
+              <div class="card-title">👥 Manajemen Akun Musyrif / Guru &amp; Pembatasan Kelas</div>
+              <p style="font-size:0.84rem; color:var(--muted);">
+                Buat akun terpisah untuk setiap guru/musyrif dan centang kelas yang diampu agar guru tidak salah mengubah nilai kelas lain.
+              </p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="addUserCard()">+ Tambah Akun Guru</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="saveUsersList()">💾 Simpan Akun Guru</button>
+            </div>
+          </div>
+          <div id="users-list-container"></div>
+        </div>
+
+        <!-- MANAJEMEN MULTI-KELAS (KHUSUS SUPERADMIN) -->
+        <div class="card superadmin-only" id="card-multi-kelas">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🏫 Manajemen Multi-Kelas &amp; Musyrif Pengampu</div>
+              <p style="font-size:0.84rem; color:var(--muted);">Tambah, ubah nama kelas, atau atur nama musyrif yang tercetak pada rapor &amp; sertifikat masing-masing kelas.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="addClassRow()">+ Tambah Kelas Baru</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="saveClassesAndSettings()">💾 Simpan Perubahan Kelas</button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 44px 1.2fr 2fr 90px 44px; gap:10px; padding:0 12px 6px; font-size:0.78rem; font-weight:700; color:var(--muted);">
+            <div>No</div>
+            <div>Nama Kelas (cth: VIII.A)</div>
+            <div>Nama Musyrif / Ustadz (Tercetak di Rapor &amp; Sertifikat)</div>
+            <div>Santri</div>
+            <div></div>
+          </div>
+          <div id="kelas-list-container"></div>
+        </div>
+
+        <!-- PENGATURAN IDENTITAS MADRASAH & SERTIFIKAT (KHUSUS SUPERADMIN) -->
+        <div class="card superadmin-only">
+          <div class="card-header">
+            <div class="card-title">🏛️ Pengaturan Identitas Madrasah, Periode Rapor &amp; Format Sertifikat</div>
+            <button type="button" class="btn btn-success" onclick="saveClassesAndSettings()">💾 Simpan Identitas &amp; Format</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Nama Madrasah / Sekolah</label>
+              <input type="text" id="set-sekolah" />
+            </div>
+            <div class="form-group">
+              <label>Sub-Judul Sertifikat (Program &amp; Wilayah)</label>
+              <input type="text" id="set-sub-sekolah" placeholder="PROGRAM TAHFIZH AL-QUR'AN • KECAMATAN KAMPAR..." />
+            </div>
+            <div class="form-group">
+              <label>Judul Laporan Rapor</label>
+              <input type="text" id="set-judul" />
+            </div>
+            <div class="form-group">
+              <label>Semester</label>
+              <select id="set-semester">
+                <option value="GANJIL">GANJIL</option>
+                <option value="GENAP">GENAP</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tahun Pelajaran</label>
+              <input type="text" id="set-tp" placeholder="Contoh: 2025/2026" />
+            </div>
+            <div class="form-group">
+              <label>Tempat &amp; Tanggal Rapor / Sertifikat</label>
+              <input type="text" id="set-tanggal" placeholder="Contoh: Penyasawan, 19 Desember 2025" />
+            </div>
+            <div class="form-group">
+              <label>Nama Kepala Madrasah</label>
+              <input type="text" id="set-kepala" />
+            </div>
+            <div class="form-group">
+              <label>Format Akhiran Nomor Sertifikat (Otomatis diawali 001/, 002/...)</label>
+              <input type="text" id="set-format-cert" placeholder="SRT-THZ/MTs-MP/XII/2025" />
+            </div>
+            <div class="form-group">
+              <label>URL Portal Web Verifikasi Kustom (Opsional)</label>
+              <input type="url" id="set-verify-url" placeholder="https://domain-sekolah.pages.dev/index.html" />
+            </div>
+          </div>
+        </div>
+
+        <!-- KEAMANAN AKUN PRIBADI (SEMUA USER) -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🔑 Ganti Password Akun Anda (<span id="my-account-username">-</span>)</div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Password Lama</label>
+              <input type="password" id="pwd-old" placeholder="Masukkan password saat ini" />
+            </div>
+            <div class="form-group">
+              <label>Password Baru (Min. 6 karakter)</label>
+              <input type="password" id="pwd-new" placeholder="Masukkan password baru" />
+            </div>
+            <div class="form-group">
+              <label>Konfirmasi Password Baru</label>
+              <input type="password" id="pwd-confirm" placeholder="Ulangi password baru" />
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <button type="button" class="btn btn-primary" onclick="handleChangePassword()">Simpan Password Baru</button>
+          </div>
+        </div>
+
+        <!-- ARSIP EXCEL & BACKUP LOKAL -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📦 Unduh Arsip Excel &amp; Cadangan / Pemulihan Backup JSON</div>
+          </div>
+          <p style="font-size:0.88rem; color:var(--muted); margin-bottom:14px;">
+            Simpan cadangan file Excel atau JSON kapan saja. Anda juga dapat mengunggah file <strong>Backup JSON</strong> (baik hasil unduhan versi <strong>Online</strong> maupun versi <strong>Offline</strong>) untuk dipulihkan atau digabungkan ke database cloud secara aman.
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <button class="btn btn-success" onclick="exportToExcel(true)">📊 Download Arsip Excel Semua Kelas Akses (.xlsx)</button>
+            <button class="btn btn-outline" onclick="exportBackupJSON()">⬇️ Unduh Backup JSON</button>
+            <label class="btn btn-primary" style="cursor:pointer;">
+              ⬆️ Pulihkan / Impor Backup JSON
+              <input type="file" id="inp-import-json" accept=".json" style="display:none;" onchange="handleImportBackupFile(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- LOG AKTIVITAS (KHUSUS SUPERADMIN) -->
+        <div class="card superadmin-only">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📋 Log Aktivitas Pengguna Terbaru</div>
+              <p style="font-size:0.84rem; color:var(--muted);">Riwayat otomatis siapa yang menginput, mengubah, menghapus, mengunci nilai, atau menerbitkan sertifikat.</p>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height: 320px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Akun</th>
+                  <th>Peran</th>
+                  <th>Aksi</th>
+                  <th>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL FORM INPUT / EDIT SANTRI -->
+  <div class="modal-backdrop" id="santri-modal">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title" id="modal-title">Tambah Data Santri</div>
+        <button class="btn btn-outline btn-sm" onclick="attemptCloseModal()">✕ Tutup</button>
+      </div>
+
+      <input type="hidden" id="edit-student-id" value="" />
+
+      <div class="form-grid" style="margin-bottom:16px;">
+        <div class="form-group" style="grid-column: span 2;">
+          <label>Nama Lengkap Santri *</label>
+          <input type="text" id="inp-nama" placeholder="Masukkan nama lengkap santri..." oninput="markModalDirty()" />
+        </div>
+        <div class="form-group">
+          <label>Kelas Santri *</label>
+          <select id="inp-kelas-id" onchange="markModalDirty()"></select>
+        </div>
+        <div class="form-group">
+          <label>Nilai Adab / Sikap</label>
+          <select id="inp-adab" onchange="markModalDirty()">
+            <option value="A">A (Sangat Baik)</option>
+            <option value="B">B (Baik)</option>
+            <option value="C">C (Cukup)</option>
+            <option value="D">D (Kurang)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:18px;">
+        <div class="form-group">
+          <label>Sakit (Hari)</label>
+          <input type="number" id="inp-sakit" min="0" value="0" oninput="markModalDirty()" />
+        </div>
+        <div class="form-group">
+          <label>Izin (Hari)</label>
+          <input type="number" id="inp-izin" min="0" value="0" oninput="markModalDirty()" />
+        </div>
+        <div class="form-group">
+          <label>Tanpa Keterangan (Hari)</label>
+          <input type="number" id="inp-alpha" min="0" value="0" oninput="markModalDirty()" />
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <label style="font-weight:700; font-size:0.95rem;">Daftar Surat &amp; Nilai (Wajib 0 - 100)</label>
+        <button type="button" class="btn btn-primary btn-sm" onclick="addSurahRow()">+ Tambah Surat</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 36px 2fr 1fr 1fr 1fr 42px; gap:8px; padding:0 10px 6px; font-size:0.78rem; font-weight:700; color:var(--muted);">
+        <div>No</div>
+        <div>Nama Surat</div>
+        <div>Kelancaran</div>
+        <div>Makhraj</div>
+        <div>Tajwid</div>
+        <div></div>
+      </div>
+
+      <div id="surah-list-container"></div>
+
+      <div style="margin-top:14px; padding:12px; background:#f0fdfa; border:1px solid #99f6e4; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:0.9rem; font-weight:600; color:var(--primary-dark);">Pratinjau Perhitungan Otomatis:</span>
+        <span style="font-size:0.95rem; font-weight:700; color:var(--primary-dark);" id="modal-live-calc">Total: 0 | Rata-rata: 0.00</span>
+      </div>
+
+      <div style="margin-top:18px; display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn btn-outline" onclick="attemptCloseModal()">Batal</button>
+        <button class="btn btn-success" id="btn-save-santri" onclick="saveSantri()">💾 Simpan Nilai Santri</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI HAPUS BERTINGKAT -->
+  <div class="modal-backdrop" id="delete-modal">
+    <div class="modal-box modal-sm">
+      <div class="card-header">
+        <div class="card-title" style="color:var(--danger);">⚠️ Konfirmasi Hapus Data Santri</div>
+        <button class="btn btn-outline btn-sm" onclick="closeDeleteModal()">✕</button>
+      </div>
+      <input type="hidden" id="del-student-id" value="" />
+      <p style="font-size:0.92rem; margin-bottom:10px;">
+        Anda akan menghapus data nilai santri:
+      </p>
+      <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:8px; margin-bottom:14px;">
+        <strong id="del-student-name" style="color:#991b1b; display:block;">-</strong>
+        <span id="del-student-class" style="font-size:0.82rem; color:#7f1d1d;">-</span>
+      </div>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label for="del-confirm-input">Ketik kata <strong>HAPUS</strong> untuk melanjutkan:</label>
+        <input type="text" id="del-confirm-input" placeholder="Ketik HAPUS..." autocomplete="off" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn btn-outline" onclick="closeDeleteModal()">Batal</button>
+        <button class="btn btn-danger" id="btn-confirm-delete" onclick="executeDeleteSantri()">🗑️ Ya, Pindahkan ke Tong Sampah</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL IMPOR / PEMULIHAN BACKUP JSON -->
+  <div class="modal-backdrop" id="import-json-modal">
+    <div class="modal-box" style="max-width: 560px;">
+      <div class="card-header">
+        <div class="card-title">⬆️ Pulihkan / Impor Backup JSON</div>
+        <button class="btn btn-outline btn-sm" onclick="closeImportJsonModal()">✕ Tutup</button>
+      </div>
+
+      <div id="import-json-summary" style="background:#f0fdfa; border:1px solid #99f6e4; padding:12px 14px; border-radius:8px; margin-bottom:14px; font-size:0.88rem; color:#115e59;"></div>
+
+      <div class="form-group" id="import-offline-target-group" style="margin-bottom:14px; display:none;">
+        <label for="import-offline-target-class">Pilih Kelas Tujuan di Aplikasi Online *</label>
+        <select id="import-offline-target-class"></select>
+        <span style="font-size:0.78rem; color:var(--muted);">
+          File berasal dari versi Offline (kelas tunggal). Pilih kelas tujuan tempat nilai santri akan dimasukkan.
+        </span>
+      </div>
+
+      <div class="form-group" style="margin-bottom:14px;">
+        <label for="import-json-mode">Mode Pemulihan Data *</label>
+        <select id="import-json-mode" onchange="onImportJsonModeChange()">
+          <option value="merge">Gabungkan / Tambahkan ke Data Saat Ini (Aman — Tidak Menghapus Kelas Lain)</option>
+          <option value="replace" id="opt-import-replace">Timpa Seluruh Database Cloud dengan Isi Backup Ini (Khusus Admin Utama)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="import-duplicate-group" style="margin-bottom:14px;">
+        <label for="import-duplicate-policy">Jika Nama Santri Sudah Ada di Kelas Tujuan:</label>
+        <select id="import-duplicate-policy">
+          <option value="overwrite">Perbarui nilai santri yang sudah ada dengan data dari JSON</option>
+          <option value="skip">Lewati santri yang namanya sudah ada (hanya tambah santri baru)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="import-replace-confirm-group" style="margin-bottom:16px; display:none; background:#fef2f2; border:1px solid #fecaca; padding:12px; border-radius:8px;">
+        <label for="import-replace-confirm-input" style="color:#991b1b;">
+          ⚠️ Peringatan: Mode Timpa Penuh akan mengganti seluruh daftar kelas &amp; nilai santri di Google Sheets dengan isi file JSON ini. Ketik kata <strong>TIMPA</strong> untuk melanjutkan:
+        </label>
+        <input type="text" id="import-replace-confirm-input" placeholder="Ketik TIMPA..." autocomplete="off" />
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+        <button type="button" class="btn btn-outline" onclick="closeImportJsonModal()">Batal</button>
+        <button type="button" class="btn btn-success" id="btn-execute-import-json" onclick="executeImportBackupJson()">🚀 Proses Impor Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AREA KHUSUS CETAK -->
+  <div id="print-area"></div>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast" class="toast"></div>
+
+  <!-- DATALIST SURAT JUZ 29 & 30 -->
+  <datalist id="daftar-surat">
+    <option value="An-Naba'"></option>
+    <option value="An-Nazi'at"></option>
+    <option value="Abasa"></option>
+    <option value="At-Takwir"></option>
+    <option value="Al-Infithar"></option>
+    <option value="Al-Muthaffifin"></option>
+    <option value="Al-Insyiqaq"></option>
+    <option value="Al-Buruj"></option>
+    <option value="Ath-Thariq"></option>
+    <option value="Al-A'la"></option>
+    <option value="Al-Ghasyiyah"></option>
+    <option value="Al-Fajr"></option>
+    <option value="Al-Balad"></option>
+    <option value="Asy-Syams"></option>
+    <option value="Al-Lail"></option>
+    <option value="Adh-Dhuha"></option>
+    <option value="Al-Insyirah"></option>
+    <option value="At-Tin"></option>
+    <option value="Al-'Alaq"></option>
+    <option value="Al-Qadr"></option>
+    <option value="Al-Bayyinah"></option>
+    <option value="Al-Zalzalah"></option>
+    <option value="Al-'Adiyat"></option>
+    <option value="Al-Qari'ah"></option>
+    <option value="At-Takatsur"></option>
+    <option value="Al-'Ashr"></option>
+    <option value="Al-Humazah"></option>
+    <option value="Al-Fil"></option>
+    <option value="Quraisy"></option>
+    <option value="Al-Ma'un"></option>
+    <option value="Al-Kautsar"></option>
+    <option value="Al-Kafirun"></option>
+    <option value="An-Nashr"></option>
+    <option value="Al-Lahab"></option>
+    <option value="Al-Ikhlas"></option>
+    <option value="Al-Falaq"></option>
+    <option value="An-Nas"></option>
+    <option value="Al-Mulk"></option>
+    <option value="Al-Qalam"></option>
+    <option value="Al-Haqqah"></option>
+    <option value="Al-Ma'arij"></option>
+    <option value="Nuh"></option>
+    <option value="Al-Jinn"></option>
+    <option value="Al-Muzammil"></option>
+    <option value="Al-Muddatsir"></option>
+    <option value="Al-Qiyamah"></option>
+    <option value="Al-Insan"></option>
+    <option value="Al-Mursalat"></option>
+  </datalist>
+
+  <script>
+    const SESSION_KEY = 'erapor_tahfizh_protected_session_v3';
+    const OVERRIDE_URL_KEY = 'erapor_tahfizh_gas_url_v1';
+
+    let authCreds = null;
+    let settings = {
+      sekolah: 'MTs MUHAMMADIYAH PENYASAWAN',
+      subSekolah: "PROGRAM TAHFIZH AL-QUR'AN • KECAMATAN KAMPAR, KABUPATEN KAMPAR",
+      judul: 'PENILAIAN PROGRAM TAHFIZ AL-QURAN',
+      semester: 'GANJIL',
+      tp: '2025/2026',
+      tanggal: 'Penyasawan, 19 Desember 2025',
+      kepala: 'DARLIUS, S.Pd.I',
+      formatNoSertifikat: 'SRT-THZ/MTs-MP/XII/2025',
+      verifyBaseUrl: ''
+    };
+    let classes = [];
+    let students = [];
+    let trashList = [];
+    let certificates = [];
+    let usersList = [];
+    let logsList = [];
+    let activeClassId = '';
+    let isModalDirty = false;
+
+    function getGasUrl() {
+      const fromConfig = (typeof APP_CONFIG !== 'undefined' && APP_CONFIG.GAS_URL)
+        ? String(APP_CONFIG.GAS_URL).trim()
+        : '';
+      if (fromConfig) return fromConfig;
+      return String(localStorage.getItem(OVERRIDE_URL_KEY) || '').trim();
+    }
+
+    function saveGasUrlOverride() {
+      const val = document.getElementById('inp-gas-url').value.trim();
+      if (!val) {
+        localStorage.removeItem(OVERRIDE_URL_KEY);
+        showToast('URL override dihapus.');
+        return;
+      }
+      localStorage.setItem(OVERRIDE_URL_KEY, val);
+      showToast('URL Server berhasil disimpan di perangkat ini.');
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = '🙈';
+      } else {
+        inp.type = 'password';
+        btn.textContent = '👁️';
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.style.display = 'none';
+      }, 3600);
+    }
+
+    function setSyncState(state, text) {
+      const dot = document.getElementById('sync-dot');
+      const lbl = document.getElementById('sync-text');
+      dot.className = 'sync-dot' + (state === 'busy' ? ' busy' : (state === 'err' ? ' err' : ''));
+      lbl.textContent = text;
+    }
+
+    function setPrintOrientation(orientation) {
+      const styleEl = document.getElementById('dynamic-print-page');
+      if (!styleEl) return;
+      if (orientation === 'landscape') {
+        styleEl.textContent = '@page { size: A4 landscape; margin: 0; }';
+      } else {
+        styleEl.textContent = '@page { size: A4 portrait; margin: 10mm; }';
+      }
+    }
+
+    async function callApi(action, extraBody = {}, skipAuth = false) {
+      const url = getGasUrl();
+      if (!url) {
+        throw new Error('URL Server Google Apps Script belum diatur. Silakan isi di config.js atau menu Konfigurasi URL Server.');
+      }
+
+      const payload = Object.assign({
+        action,
+        username: (!skipAuth && authCreds) ? authCreds.username : '',
+        password: (!skipAuth && authCreds) ? authCreds.password : ''
+      }, extraBody);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error('Gagal terhubung ke server (HTTP ' + response.status + ')');
+      }
+
+      const data = await response.json();
+      if (data.status !== 'success') {
+        throw new Error(data.message || 'Permintaan ditolak oleh server.');
+      }
+      return data;
+    }
+
+    /* ================= PUBLIC QR VERIFICATION MODE ================= */
+    function openPublicVerifyScreen(code = '') {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-wrapper').style.display = 'none';
+      document.getElementById('public-verify-screen').style.display = 'flex';
+
+      const cleanCode = String(code || '').trim().toUpperCase();
+      document.getElementById('pub-manual-code').value = cleanCode;
+
+      if (cleanCode) {
+        runPublicVerification(cleanCode);
+      } else {
+        document.getElementById('pub-verify-status').className = 'verify-status-box loading';
+        document.getElementById('pub-verify-status').innerHTML = `
+          <div style="font-size:28px; margin-bottom:6px;">🏅</div>
+          <strong>Pengecekan Keaslian Sertifikat</strong>
+          <div style="font-size:0.84rem; margin-top:4px;">Masukkan kode verifikasi yang tertera di bawah QR Code sertifikat untuk memeriksa keabsahannya.</div>
+        `;
+        document.getElementById('pub-verify-details').innerHTML = '';
+      }
+    }
+
+    function exitPublicVerifyToLogin() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('verify');
+      url.searchParams.delete('code');
+      window.history.replaceState({}, '', url.toString());
+
+      document.getElementById('public-verify-screen').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+
+    function manualPublicVerify() {
+      const code = document.getElementById('pub-manual-code').value.trim().toUpperCase();
+      if (!code) {
+        alert('Silakan masukkan kode verifikasi sertifikat terlebih dahulu.');
+        return;
+      }
+      runPublicVerification(code);
+    }
+
+    async function runPublicVerification(code) {
+      const statusBox = document.getElementById('pub-verify-status');
+      const detailsBox = document.getElementById('pub-verify-details');
+
+      statusBox.className = 'verify-status-box loading';
+      statusBox.innerHTML = `
+        <div style="font-size:28px; margin-bottom:6px;">⏳</div>
+        <strong>Memverifikasi Kode: ${escapeHtml(code)}</strong>
+        <div style="font-size:0.84rem; margin-top:4px;">Mengambil data resmi dari server madrasah...</div>
+      `;
+      detailsBox.innerHTML = '';
+
+      try {
+        const res = await callApi('verifyCertificate', { code }, true);
+        if (res.sekolah) {
+          document.getElementById('pub-verify-school').textContent = res.sekolah;
+        }
+
+        const cert = res.certificate;
+        if (res.state === 'VALID' && cert) {
+          const avgComma = Number(cert.rataRata || 0).toFixed(2).replace('.', ',');
+          statusBox.className = 'verify-status-box valid';
+          statusBox.innerHTML = `
+            <div style="font-size:32px; margin-bottom:4px;">✅</div>
+            <div style="font-size:1.05rem; font-weight:800;">SERTIFIKAT ASLI &amp; TERVERIFIKASI</div>
+            <div style="font-size:0.84rem; margin-top:4px;">${escapeHtml(res.message)}</div>
+          `;
+          detailsBox.innerHTML = `
+            <table class="verify-detail-table">
+              <tr><td>Nomor Sertifikat</td><td><strong>${escapeHtml(cert.noSertifikat)}</strong></td></tr>
+              <tr><td>Kode Verifikasi</td><td><code style="background:#f0fdfa; color:#0f766e; padding:2px 6px; border-radius:4px; font-weight:700;">${escapeHtml(cert.kodeVerifikasi)}</code></td></tr>
+              <tr><td>Nama Santri</td><td><strong style="font-size:1rem; color:#0f172a;">${escapeHtml(cert.namaSantri)}</strong></td></tr>
+              <tr><td>Kelas / Periode</td><td>Kelas ${escapeHtml(cert.namaKelas)} &bull; Semester ${escapeHtml(cert.semester)} TP. ${escapeHtml(cert.tahunPelajaran)}</td></tr>
+              <tr><td>Capaian Hafalan</td><td><strong style="color:#0f5c54;">${escapeHtml(cert.suratRingkas)}</strong></td></tr>
+              <tr><td>Rincian Nilai</td><td style="font-size:0.82rem;">${escapeHtml(cert.daftarSurat)}</td></tr>
+              <tr><td>Nilai Rata-Rata</td><td><strong style="font-size:1rem; color:#0f5c54;">${escapeHtml(avgComma)}</strong></td></tr>
+              <tr><td>Predikat</td><td><strong style="color:#9a6b16;">${escapeHtml(cert.predikatArab)} &mdash; ${escapeHtml(cert.predikatLatin)}</strong></td></tr>
+              <tr><td>Musyrif Pembimbing</td><td>${escapeHtml(cert.musyrif)}</td></tr>
+              <tr><td>Kepala Madrasah</td><td>${escapeHtml(cert.kepalaMadrasah)}<br><span style="font-size:0.78rem; color:var(--muted);">${escapeHtml(cert.tanggalTerbit)}</span></td></tr>
+            </table>
+          `;
+        } else if (res.state === 'REVOKED' && cert) {
+          statusBox.className = 'verify-status-box invalid';
+          statusBox.innerHTML = `
+            <div style="font-size:32px; margin-bottom:4px;">⛔</div>
+            <div style="font-size:1.05rem; font-weight:800;">SERTIFIKAT DICABUT / TIDAK BERLAKU</div>
+            <div style="font-size:0.84rem; margin-top:4px;">${escapeHtml(res.message)}</div>
+          `;
+          detailsBox.innerHTML = `
+            <p style="font-size:0.88rem; color:var(--muted); text-align:center;">
+              Nomor Sertifikat <strong>${escapeHtml(cert.noSertifikat)}</strong> atas nama <strong>${escapeHtml(cert.namaSantri)}</strong> telah dinyatakan tidak berlaku.
+            </p>
+          `;
+        } else {
+          statusBox.className = 'verify-status-box invalid';
+          statusBox.innerHTML = `
+            <div style="font-size:32px; margin-bottom:4px;">❌</div>
+            <div style="font-size:1.05rem; font-weight:800;">SERTIFIKAT TIDAK DITEMUKAN</div>
+            <div style="font-size:0.84rem; margin-top:4px;">${escapeHtml(res.message)}</div>
+          `;
+          detailsBox.innerHTML = `
+            <p style="font-size:0.86rem; color:var(--muted); text-align:center;">
+              Kode <code>${escapeHtml(code)}</code> tidak terdaftar pada pangkalan data resmi madrasah.
+            </p>
+          `;
+        }
+      } catch (err) {
+        statusBox.className = 'verify-status-box invalid';
+        statusBox.innerHTML = `
+          <div style="font-size:28px; margin-bottom:4px;">⚠️</div>
+          <strong>Gagal Terhubung ke Server Verifikasi</strong>
+          <div style="font-size:0.84rem; margin-top:4px;">${escapeHtml(err.message)}</div>
+        `;
+      }
+    }
+
+    /* ================= LOGIN & LOGOUT ================= */
+    function initApp() {
+      const savedUrl = localStorage.getItem(OVERRIDE_URL_KEY) || '';
+      document.getElementById('inp-gas-url').value = savedUrl;
+
+      if (!getGasUrl()) {
+        document.getElementById('server-details').open = true;
+      }
+
+      // Cek apakah halaman dibuka dari pemindaian QR Code (?verify=KODE)
+      const params = new URLSearchParams(window.location.search);
+      const verifyParam = params.get('verify') || params.get('code');
+      if (verifyParam) {
+        openPublicVerifyScreen(verifyParam);
+        return;
+      }
+
+      const savedSession = sessionStorage.getItem(SESSION_KEY);
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession);
+          if (parsed && parsed.username && parsed.password) {
+            authCreds = parsed;
+            if (parsed.cachedData) {
+              applyCloudData(parsed.cachedData);
+              enterDashboard();
+              syncFromCloud(true);
+              return;
+            }
+          }
+        } catch (e) {
+          sessionStorage.removeItem(SESSION_KEY);
+        }
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const alertBox = document.getElementById('login-alert');
+      alertBox.style.display = 'none';
+
+      const username = document.getElementById('login-user').value.trim();
+      const password = document.getElementById('login-pass').value.trim();
+      const btn = document.getElementById('btn-login');
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Memverifikasi & Memuat Data...';
+
+      try {
+        authCreds = { username, password, nama: '', role: 'MUSYRIF', kelasAkses: '' };
+        const res = await callApi('login');
+        if (res.user) {
+          authCreds.nama = res.user.nama || username;
+          authCreds.role = res.user.role || 'MUSYRIF';
+          authCreds.kelasAkses = res.user.kelasAkses || '';
+        }
+        applyCloudData(res);
+        updateSessionCache();
+        enterDashboard();
+        showToast('Selamat datang, ' + authCreds.nama + '!');
+      } catch (err) {
+        authCreds = null;
+        alertBox.textContent = err.message;
+        alertBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔐 Masuk ke Panel Penilaian';
+      }
+    }
+
+    function enterDashboard() {
+      document.getElementById('public-verify-screen').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-wrapper').style.display = 'block';
+      applyRoleVisibility();
+    }
+
+    function applyRoleVisibility() {
+      const isSuper = authCreds && authCreds.role === 'SUPERADMIN';
+      document.querySelectorAll('.superadmin-only').forEach(el => {
+        el.style.display = isSuper ? 'block' : 'none';
+      });
+      const roleLabel = isSuper ? 'Koordinator / Admin' : 'Musyrif Kelas';
+      document.getElementById('nav-user-badge').textContent = `👤 ${authCreds.nama} (${roleLabel})`;
+      document.getElementById('my-account-username').textContent = authCreds.username;
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem(SESSION_KEY);
+      authCreds = null;
+      students = [];
+      classes = [];
+      trashList = [];
+      certificates = [];
+      usersList = [];
+      logsList = [];
+      document.getElementById('login-pass').value = '';
+      document.getElementById('app-wrapper').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+
+    function updateSessionCache() {
+      if (!authCreds) return;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        username: authCreds.username,
+        password: authCreds.password,
+        nama: authCreds.nama,
+        role: authCreds.role,
+        kelasAkses: authCreds.kelasAkses,
+        cachedData: {
+          user: {
+            username: authCreds.username,
+            nama: authCreds.nama,
+            role: authCreds.role,
+            kelasAkses: authCreds.kelasAkses
+          },
+          settings,
+          classes,
+          students,
+          trash: trashList,
+          certificates,
+          users: usersList,
+          logs: logsList
+        }
+      }));
+    }
+
+    function applyCloudData(res) {
+      if (res.user && authCreds) {
+        authCreds.nama = res.user.nama || authCreds.nama;
+        authCreds.role = res.user.role || authCreds.role;
+        authCreds.kelasAkses = res.user.kelasAkses || authCreds.kelasAkses;
+      }
+      if (res.settings) settings = Object.assign({}, settings, res.settings);
+      if (Array.isArray(res.classes)) classes = res.classes;
+      if (Array.isArray(res.students)) students = res.students;
+      if (Array.isArray(res.trash)) trashList = res.trash;
+      if (Array.isArray(res.certificates)) certificates = res.certificates;
+      if (Array.isArray(res.users)) usersList = res.users;
+      if (Array.isArray(res.logs)) logsList = res.logs;
+
+      if (classes.length > 0 && (!activeClassId || !classes.some(c => c.id === activeClassId))) {
+        activeClassId = classes[0].id;
+      }
+
+      applyRoleVisibility();
+      renderClassSelector();
+      populateSettingsForm();
+      renderClassManagerList();
+      renderUsersManagerList();
+      renderLogsTable();
+      updateNavbarSubtitle();
+      renderTable();
+      renderTrashTable();
+      updatePreviewFilter();
+      updateCertificateFilter();
+      renderCertificateTable();
+
+      if (document.getElementById('tab-preview').classList.contains('active')) {
+        renderPreview();
+      }
+      if (document.getElementById('tab-sertifikat').classList.contains('active')) {
+        renderCertificatePreview();
+      }
+    }
+
+    async function syncFromCloud(silent = false) {
+      setSyncState('busy', 'Menyinkronkan...');
+      try {
+        const res = await callApi('syncAll');
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        if (!silent) showToast('Data terbaru berhasil dimuat dari Google Sheets.');
+      } catch (err) {
+        setSyncState('err', 'Gagal Sinkron');
+        if (!silent) alert('Gagal sinkronisasi: ' + err.message);
+      }
+    }
+
+    /* ================= MULTI-KELAS & KUNCI FINALISASI ================= */
+    function getActiveClassObj() {
+      return classes.find(c => c.id === activeClassId) || classes[0] || {
+        id: '',
+        namaKelas: '(Belum ada kelas)',
+        musyrif: '-',
+        terkunci: false
+      };
+    }
+
+    function renderClassSelector() {
+      const sel = document.getElementById('active-class-select');
+      sel.innerHTML = '';
+
+      if (classes.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Belum ada kelas yang ditugaskan';
+        sel.appendChild(opt);
+      } else {
+        classes.forEach(c => {
+          const count = students.filter(s => s.kelasId === c.id).length;
+          const lockIcon = c.terkunci ? '🔒 ' : '';
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `${lockIcon}Kelas ${c.namaKelas} (${count} Santri)`;
+          sel.appendChild(opt);
+        });
+      }
+
+      sel.value = activeClassId;
+
+      const activeObj = getActiveClassObj();
+      const isLocked = Boolean(activeObj.terkunci);
+
+      document.getElementById('active-class-musyrif').textContent = activeObj.musyrif || '(Belum diatur)';
+      document.getElementById('table-class-label').textContent = `Kelas ${activeObj.namaKelas}`;
+      document.getElementById('preview-class-label').textContent = `Kelas ${activeObj.namaKelas}`;
+      document.getElementById('cert-class-label').textContent = `Kelas ${activeObj.namaKelas}`;
+
+      const lockBtn = document.getElementById('btn-toggle-lock');
+      const lockBanner = document.getElementById('class-lock-banner');
+      const addBtn = document.getElementById('btn-add-santri');
+
+      if (!activeObj.id) {
+        lockBtn.style.display = 'none';
+        lockBanner.style.display = 'none';
+        addBtn.disabled = true;
+      } else {
+        lockBtn.style.display = 'inline-flex';
+        if (isLocked) {
+          lockBtn.textContent = '🔓 Buka Kunci Kelas';
+          lockBtn.className = 'btn btn-warning btn-sm';
+          lockBanner.style.display = 'flex';
+          addBtn.disabled = true;
+          addBtn.title = 'Kelas terkunci. Buka kunci kelas terlebih dahulu untuk menambah santri.';
+        } else {
+          lockBtn.textContent = '🔒 Kunci Kelas (Final)';
+          lockBtn.className = 'btn btn-outline btn-sm';
+          lockBanner.style.display = 'none';
+          addBtn.disabled = false;
+          addBtn.title = '';
+        }
+      }
+    }
+
+    function onActiveClassChange() {
+      activeClassId = document.getElementById('active-class-select').value;
+      renderClassSelector();
+      updateNavbarSubtitle();
+      renderTable();
+      updatePreviewFilter();
+      updateCertificateFilter();
+      renderCertificateTable();
+      if (document.getElementById('tab-preview').classList.contains('active')) {
+        renderPreview();
+      }
+      if (document.getElementById('tab-sertifikat').classList.contains('active')) {
+        renderCertificatePreview();
+      }
+    }
+
+    async function handleToggleClassLock() {
+      const activeObj = getActiveClassObj();
+      if (!activeObj || !activeObj.id) return;
+
+      const targetState = !activeObj.terkunci;
+      const msg = targetState
+        ? `Kunci nilai Kelas ${activeObj.namaKelas}?\n\nSetelah dikunci, tidak ada yang bisa menambah, mengubah, atau menghapus nilai pada kelas ini sampai kunci dibuka kembali.`
+        : `Buka kembali kunci Kelas ${activeObj.namaKelas} agar nilai dapat diedit?`;
+
+      if (!confirm(msg)) return;
+
+      setSyncState('busy', 'Memperbarui Status Kunci...');
+      try {
+        const res = await callApi('toggleClassLock', {
+          kelasId: activeObj.id,
+          terkunci: targetState
+        });
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        showToast(res.message);
+      } catch (err) {
+        setSyncState('err', 'Gagal');
+        alert(err.message);
+      }
+    }
+
+    function goToClassManager() {
+      const btn = document.getElementById('btn-tab-pengaturan');
+      switchTab('tab-pengaturan', btn);
+      document.getElementById('card-multi-kelas').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    /* ================= PERHITUNGAN & TABEL SANTRI ================= */
+    function calculateMetrics(student) {
+      let totalScore = 0;
+      let totalItems = 0;
+      (student.surahs || []).forEach(s => {
+        const sub = (Number(s.kelancaran) || 0) + (Number(s.makhraj) || 0) + (Number(s.tajwid) || 0);
+        totalScore += sub;
+        totalItems += 3;
+      });
+      const avg = totalItems > 0 ? totalScore / totalItems : 0;
+      return { totalScore, avg };
+    }
+
+    function getEnrichedStudentsByClass(kelasId) {
+      return students
+        .filter(s => s.kelasId === kelasId)
+        .map(s => {
+          const { totalScore, avg } = calculateMetrics(s);
+          return { ...s, totalScore, avg };
+        });
+    }
+
+    function renderTable() {
+      const activeObj = getActiveClassObj();
+      const isLocked = Boolean(activeObj.terkunci);
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const query = document.getElementById('search-input').value.toLowerCase().trim();
+      const tbody = document.getElementById('santri-tbody');
+      tbody.innerHTML = '';
+
+      const issuedInClass = certificates.filter(
+        c => c.idKelas === activeClassId && c.semester === settings.semester && c.tahunPelajaran === settings.tp && c.status === 'SAH'
+      ).length;
+
+      document.getElementById('stat-total').textContent = classStudents.length;
+      document.getElementById('stat-cert-count').textContent = `${issuedInClass} / ${classStudents.length}`;
+
+      if (classStudents.length > 0) {
+        const sumAvg = classStudents.reduce((acc, s) => acc + s.avg, 0);
+        const maxAvg = Math.max(...classStudents.map(s => s.avg));
+        document.getElementById('stat-avg').textContent = (sumAvg / classStudents.length).toFixed(2);
+        document.getElementById('stat-max').textContent = maxAvg.toFixed(2);
+      } else {
+        document.getElementById('stat-avg').textContent = '0.00';
+        document.getElementById('stat-max').textContent = '0.00';
+      }
+
+      const filtered = classStudents.filter(s => s.nama.toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--muted);">Belum ada data santri di kelas ini.</td></tr>`;
+        return;
+      }
+
+      filtered.forEach((s, i) => {
+        const surahNames = s.surahs.map(x => `${x.surah} (${x.kelancaran}/${x.makhraj}/${x.tajwid})`).join('<br>');
+        const adabClass = s.adab === 'A' ? 'badge-a' : (s.adab === 'B' ? 'badge-b' : 'badge-c');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i + 1}</td>
+          <td><strong>${escapeHtml(s.nama)}</strong></td>
+          <td style="font-size:0.83rem;">${surahNames || '-'}</td>
+          <td><strong>${s.totalScore}</strong></td>
+          <td><strong>${s.avg.toFixed(2)}</strong></td>
+          <td><span class="badge ${adabClass}">${escapeHtml(s.adab)}</span></td>
+          <td>${s.sakit} / ${s.izin} / ${s.alpha}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="openModal('${escapeAttr(s.id)}')" ${isLocked ? 'disabled title="Kelas Terkunci"' : 'title="Edit"'}>✏️ Edit</button>
+            <button class="btn btn-warning btn-sm" onclick="printSingleRapor('${escapeAttr(s.id)}')" title="Cetak Rapor">🖨️</button>
+            <button class="btn btn-gold btn-sm" onclick="openSingleCertificateTab('${escapeAttr(s.id)}')" title="Lihat / Cetak Sertifikat QR">🏅</button>
+            <button class="btn btn-danger btn-sm" onclick="openDeleteModal('${escapeAttr(s.id)}')" ${isLocked ? 'disabled title="Kelas Terkunci"' : 'title="Hapus"'}>🗑️</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      if (btnEl) btnEl.classList.add('active');
+
+      if (tabId === 'tab-preview') {
+        updatePreviewFilter();
+        renderPreview();
+      } else if (tabId === 'tab-sertifikat') {
+        updateCertificateFilter();
+        renderCertificateTable();
+        renderCertificatePreview();
+      } else if (tabId === 'tab-trash') {
+        renderTrashTable();
+      } else if (tabId === 'tab-pengaturan') {
+        renderClassManagerList();
+        renderUsersManagerList();
+        populateSettingsForm();
+        renderLogsTable();
+      }
+    }
+
+    function openSingleCertificateTab(studentId) {
+      const btn = document.getElementById('btn-tab-sertifikat');
+      switchTab('tab-sertifikat', btn);
+      const sel = document.getElementById('cert-student-filter');
+      if ([...sel.options].some(o => o.value === studentId)) {
+        sel.value = studentId;
+      }
+      renderCertificatePreview();
+    }
+
+    /* ================= MODAL INPUT / EDIT SANTRI ================= */
+    function markModalDirty() {
+      isModalDirty = true;
+    }
+
+    function openModal(studentId = '') {
+      const activeObj = getActiveClassObj();
+      if (activeObj && activeObj.terkunci) {
+        alert('Kelas ini sedang TERKUNCI (Final). Buka kunci kelas terlebih dahulu untuk mengedit atau menambah santri.');
+        return;
+      }
+
+      document.getElementById('edit-student-id').value = studentId;
+      const container = document.getElementById('surah-list-container');
+      container.innerHTML = '';
+
+      const kelasSel = document.getElementById('inp-kelas-id');
+      kelasSel.innerHTML = '';
+      classes.filter(c => !c.terkunci).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `Kelas ${c.namaKelas}`;
+        kelasSel.appendChild(opt);
+      });
+
+      if (studentId) {
+        const s = students.find(item => item.id === studentId);
+        if (!s) return;
+        document.getElementById('modal-title').textContent = 'Edit Nilai Santri';
+        document.getElementById('inp-nama').value = s.nama;
+        kelasSel.value = s.kelasId || activeClassId;
+        document.getElementById('inp-adab').value = s.adab || 'A';
+        document.getElementById('inp-sakit').value = s.sakit || 0;
+        document.getElementById('inp-izin').value = s.izin || 0;
+        document.getElementById('inp-alpha').value = s.alpha || 0;
+        (s.surahs || []).forEach(item => addSurahRow(item, false));
+      } else {
+        document.getElementById('modal-title').textContent = 'Tambah Santri Baru';
+        document.getElementById('inp-nama').value = '';
+        kelasSel.value = activeClassId;
+        document.getElementById('inp-adab').value = 'A';
+        document.getElementById('inp-sakit').value = 0;
+        document.getElementById('inp-izin').value = 0;
+        document.getElementById('inp-alpha').value = 0;
+        addSurahRow({ surah: '', kelancaran: 90, makhraj: 90, tajwid: 90 }, false);
+      }
+
+      isModalDirty = false;
+      updateModalLiveCalc();
+      document.getElementById('santri-modal').classList.add('open');
+    }
+
+    function attemptCloseModal() {
+      if (isModalDirty) {
+        if (!confirm('Perubahan nilai santri belum disimpan ke server. Yakin ingin menutup form ini?')) {
+          return;
+        }
+      }
+      isModalDirty = false;
+      document.getElementById('santri-modal').classList.remove('open');
+    }
+
+    function addSurahRow(data = { surah: '', kelancaran: 90, makhraj: 90, tajwid: 90 }, dirty = true) {
+      const container = document.getElementById('surah-list-container');
+      const row = document.createElement('div');
+      row.className = 'surah-row';
+      row.innerHTML = `
+        <div class="surah-no" style="text-align:center; font-weight:700;">1</div>
+        <div class="surah-select">
+          <input type="text" list="daftar-surat" class="s-name" placeholder="Pilih / ketik surat..." value="${escapeAttr(data.surah)}" oninput="markModalDirty()" />
+        </div>
+        <div><input type="number" class="s-kel" min="0" max="100" value="${data.kelancaran}" oninput="onScoreInput(this)" /></div>
+        <div><input type="number" class="s-makh" min="0" max="100" value="${data.makhraj}" oninput="onScoreInput(this)" /></div>
+        <div><input type="number" class="s-taj" min="0" max="100" value="${data.tajwid}" oninput="onScoreInput(this)" /></div>
+        <div style="text-align:center;">
+          <button type="button" class="btn btn-danger btn-sm" onclick="removeSurahRow(this)">✕</button>
+        </div>
+      `;
+      container.appendChild(row);
+      renumberSurahRows();
+      updateModalLiveCalc();
+      if (dirty) markModalDirty();
+    }
+
+    function onScoreInput(el) {
+      markModalDirty();
+      const val = Number(el.value);
+      if (el.value === '' || isNaN(val) || val < 0 || val > 100) {
+        el.classList.add('input-error');
+      } else {
+        el.classList.remove('input-error');
+      }
+      updateModalLiveCalc();
+    }
+
+    function removeSurahRow(btn) {
+      const container = document.getElementById('surah-list-container');
+      if (container.children.length <= 1) {
+        alert('Minimal harus ada 1 baris surat penilaian.');
+        return;
+      }
+      btn.closest('.surah-row').remove();
+      renumberSurahRows();
+      updateModalLiveCalc();
+      markModalDirty();
+    }
+
+    function renumberSurahRows() {
+      document.querySelectorAll('#surah-list-container .surah-row').forEach((row, i) => {
+        row.querySelector('.surah-no').textContent = i + 1;
+      });
+    }
+
+    function updateModalLiveCalc() {
+      let total = 0;
+      let count = 0;
+      document.querySelectorAll('#surah-list-container .surah-row').forEach(row => {
+        const k = Number(row.querySelector('.s-kel').value) || 0;
+        const m = Number(row.querySelector('.s-makh').value) || 0;
+        const t = Number(row.querySelector('.s-taj').value) || 0;
+        total += (k + m + t);
+        count += 3;
+      });
+      const avg = count > 0 ? (total / count).toFixed(2) : '0.00';
+      document.getElementById('modal-live-calc').textContent = `Total: ${total} | Rata-rata: ${avg}`;
+    }
+
+    async function saveSantri() {
+      const nama = document.getElementById('inp-nama').value.trim().toUpperCase();
+      if (!nama) {
+        alert('Nama santri wajib diisi!');
+        return;
+      }
+
+      const editId = document.getElementById('edit-student-id').value;
+      const selectedKelasId = document.getElementById('inp-kelas-id').value || activeClassId;
+
+      const duplicate = students.find(
+        s => s.kelasId === selectedKelasId && s.nama.toUpperCase() === nama && s.id !== editId
+      );
+      if (duplicate) {
+        if (!confirm(`Perhatian: Santri bernama "${nama}" sudah terdaftar di kelas ini.\nApakah Anda yakin ingin menyimpan sebagai data terpisah?`)) {
+          return;
+        }
+      }
+
+      const surahs = [];
+      let emptySurah = false;
+      let outOfRange = false;
+
+      document.querySelectorAll('#surah-list-container .surah-row').forEach(row => {
+        const surah = row.querySelector('.s-name').value.trim();
+        const kRaw = row.querySelector('.s-kel').value;
+        const mRaw = row.querySelector('.s-makh').value;
+        const tRaw = row.querySelector('.s-taj').value;
+
+        const kelancaran = Number(kRaw);
+        const makhraj = Number(mRaw);
+        const tajwid = Number(tRaw);
+
+        if (!surah) emptySurah = true;
+        if (kRaw === '' || mRaw === '' || tRaw === '' ||
+            isNaN(kelancaran) || kelancaran < 0 || kelancaran > 100 ||
+            isNaN(makhraj) || makhraj < 0 || makhraj > 100 ||
+            isNaN(tajwid) || tajwid < 0 || tajwid > 100) {
+          outOfRange = true;
+        }
+
+        surahs.push({ surah, kelancaran, makhraj, tajwid });
+      });
+
+      if (emptySurah) {
+        alert('Pastikan semua nama surat sudah diisi.');
+        return;
+      }
+      if (outOfRange) {
+        alert('Kesalahan Input: Semua nilai (Kelancaran, Makhraj, Tajwid) harus berupa angka antara 0 sampai 100.');
+        return;
+      }
+
+      const studentRecord = {
+        id: editId || ('STD-' + Date.now()),
+        kelasId: selectedKelasId,
+        nama,
+        adab: document.getElementById('inp-adab').value,
+        sakit: Math.max(0, Number(document.getElementById('inp-sakit').value) || 0),
+        izin: Math.max(0, Number(document.getElementById('inp-izin').value) || 0),
+        alpha: Math.max(0, Number(document.getElementById('inp-alpha').value) || 0),
+        surahs
+      };
+
+      const btn = document.getElementById('btn-save-santri');
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyimpan Secara Atomik...';
+      setSyncState('busy', 'Menyimpan...');
+
+      try {
+        const res = await callApi('upsertStudent', { student: studentRecord });
+        activeClassId = selectedKelasId;
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        isModalDirty = false;
+        document.getElementById('santri-modal').classList.remove('open');
+        showToast(res.message || 'Data santri berhasil disimpan.');
+      } catch (err) {
+        setSyncState('err', 'Gagal Simpan');
+        alert('Gagal menyimpan data: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan Nilai Santri';
+      }
+    }
+
+    /* ================= SERTIFIKAT TAHFIZH & QR VERIFIKASI ================= */
+    function getTahfizhPredicate(avg) {
+      const val = Number(avg) || 0;
+      if (val >= 95) return { arab: 'مُمْتَاز', latin: 'MUMTAZ', ket: 'Istimewa' };
+      if (val >= 85) return { arab: 'جَيِّدٌ جِدًّا', latin: 'JAYYID JIDDAN', ket: 'Sangat Baik' };
+      if (val >= 75) return { arab: 'جَيِّدٌ', latin: 'JAYYID', ket: 'Baik' };
+      return { arab: 'مَقْبُولٌ', latin: 'MAQBUL', ket: 'Cukup' };
+    }
+
+    function formatSurahSummaryPhrase(surahs) {
+      const names = (surahs || []).map(x => String(x.surah || '').trim()).filter(Boolean);
+      if (names.length === 0) return '0 Surat Pilihan';
+      if (names.length === 1) return `1 Surat Pilihan (${names[0]})`;
+      if (names.length === 2) return `2 Surat Pilihan (${names[0]} & ${names[1]})`;
+      return `${names.length} Surat Pilihan (${names.slice(0, -1).join(', ')} & ${names[names.length - 1]})`;
+    }
+
+    function buildVerificationUrl(verifyCode) {
+      const modeEl = document.getElementById('cert-qr-target-mode');
+      const mode = modeEl ? modeEl.value : 'GAS';
+      const gasUrl = getGasUrl();
+
+      if (mode === 'WEB') {
+        const customBase = String(settings.verifyBaseUrl || '').trim();
+        let baseUrl = '';
+        if (customBase) {
+          baseUrl = customBase;
+        } else if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          baseUrl = window.location.origin + window.location.pathname;
+        }
+        if (baseUrl) {
+          const sep = baseUrl.includes('?') ? '&' : '?';
+          return `${baseUrl}${sep}verify=${encodeURIComponent(verifyCode)}`;
+        }
+      }
+
+      if (gasUrl) {
+        const sep = gasUrl.includes('?') ? '&' : '?';
+        return `${gasUrl}${sep}verify=${encodeURIComponent(verifyCode)}`;
+      }
+
+      return `VERIFIKASI:${verifyCode}`;
+    }
+
+    function generateQrSvgMarkup(text) {
+      try {
+        if (typeof qrcode !== 'undefined') {
+          const qr = qrcode(0, 'M');
+          qr.addData(text);
+          qr.make();
+          const count = qr.getModuleCount();
+          const cellSize = 1;
+          const margin = 2;
+          const size = count + margin * 2;
+          let rects = `<rect width="${size}" height="${size}" fill="#ffffff"/>`;
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (qr.isDark(r, c)) {
+                rects += `<rect x="${c + margin}" y="${r + margin}" width="${cellSize}" height="${cellSize}" fill="#0f5c54"/>`;
+              }
+            }
+          }
+          return `<svg xmlns="http://www.w3.org/2000/svg" width="21mm" height="21mm" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">${rects}</svg>`;
+        }
+      } catch (e) {
+        // Fallback jika pustaka QR gagal
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="21mm" height="21mm" viewBox="0 0 80 80"><rect width="80" height="80" fill="#ffffff" stroke="#0f5c54" stroke-width="2"/><text x="40" y="38" font-size="8" text-anchor="middle" fill="#0f5c54" font-family="monospace">QR VERIFIKASI</text><text x="40" y="50" font-size="6.5" text-anchor="middle" fill="#9a6b16" font-family="monospace">${escapeHtml(text.slice(-14))}</text></svg>`;
+    }
+
+    function getStudentCertificateViewModel(student, indexInClass) {
+      const classObj = classes.find(c => c.id === student.kelasId) || getActiveClassObj();
+      const issued = certificates.find(
+        c => c.idSantri === student.id && c.semester === settings.semester && c.tahunPelajaran === settings.tp
+      );
+
+      const pred = getTahfizhPredicate(student.avg);
+      const seqNum = String(indexInClass + 1).padStart(3, '0');
+      const suffix = settings.formatNoSertifikat || 'SRT-THZ/MTs-MP/XII/2025';
+
+      return {
+        isIssued: Boolean(issued),
+        status: issued ? issued.status : 'DRAFT',
+        noSertifikat: issued ? issued.noSertifikat : `${seqNum}/${suffix}`,
+        kodeVerifikasi: issued ? issued.kodeVerifikasi : `DRAFT-${student.id}`,
+        namaSantri: student.nama,
+        namaKelas: classObj.namaKelas,
+        semester: settings.semester,
+        tahunPelajaran: settings.tp,
+        suratRingkas: formatSurahSummaryPhrase(student.surahs),
+        jumlahSurat: (student.surahs || []).length,
+        rataRata: student.avg,
+        predikatArab: pred.arab,
+        predikatLatin: pred.latin,
+        musyrif: classObj.musyrif,
+        kepalaMadrasah: settings.kepala,
+        tanggalTerbit: settings.tanggal
+      };
+    }
+
+    function updateCertificateFilter() {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const sel = document.getElementById('cert-student-filter');
+      if (!sel) return;
+      const current = sel.value;
+      sel.innerHTML = `<option value="ALL">Semua Santri Kelas Ini (${classStudents.length})</option>`;
+      classStudents.forEach((s, idx) => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${idx + 1}. ${s.nama}`;
+        sel.appendChild(opt);
+      });
+      if ([...sel.options].some(o => o.value === current)) {
+        sel.value = current;
+      }
+    }
+
+    function renderCertificateTable() {
+      const tbody = document.getElementById('cert-tbody');
+      if (!tbody) return;
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      tbody.innerHTML = '';
+
+      if (classStudents.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--muted);">Belum ada data santri di kelas ini.</td></tr>`;
+        return;
+      }
+
+      classStudents.forEach((s, idx) => {
+        const vm = getStudentCertificateViewModel(s, idx);
+        const avgComma = Number(vm.rataRata || 0).toFixed(2).replace('.', ',');
+        let statusBadge = `<span class="badge badge-b">Belum Diterbitkan (Draft)</span>`;
+        if (vm.isIssued && vm.status === 'SAH') {
+          statusBadge = `<span class="badge badge-a">✅ SAH &amp; Terdaftar</span>`;
+        } else if (vm.isIssued && vm.status === 'DICABUT') {
+          statusBadge = `<span class="badge badge-c">⛔ DICABUT</span>`;
+        }
+
+        const revokeBtn = vm.isIssued
+          ? (vm.status === 'SAH'
+              ? `<button class="btn btn-danger btn-sm" onclick="handleToggleCertStatus('${escapeAttr(vm.kodeVerifikasi)}', 'DICABUT')" title="Cabut Keabsahan">🚫</button>`
+              : `<button class="btn btn-success btn-sm" onclick="handleToggleCertStatus('${escapeAttr(vm.kodeVerifikasi)}', 'SAH')" title="Aktifkan Kembali">✅</button>`)
+          : '';
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td><strong>${escapeHtml(s.nama)}</strong></td>
+          <td style="font-family:monospace; font-size:0.83rem;">${escapeHtml(vm.noSertifikat)}</td>
+          <td><code style="background:#f0fdfa; color:#0f766e; padding:2px 6px; border-radius:4px; font-weight:700;">${escapeHtml(vm.kodeVerifikasi)}</code></td>
+          <td><strong>${avgComma}</strong> &bull; <span class="badge badge-gold">${escapeHtml(vm.predikatLatin)}</span></td>
+          <td>${statusBadge}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="selectCertPreview('${escapeAttr(s.id)}')" title="Pratinjau">👁️</button>
+            <button class="btn btn-gold btn-sm" onclick="printSingleCertificate('${escapeAttr(s.id)}')" title="Cetak Sertifikat">🖨️</button>
+            <button class="btn btn-primary btn-sm" onclick="copyCertVerifyLink('${escapeAttr(vm.kodeVerifikasi)}')" ${!vm.isIssued ? 'disabled title="Terbitkan terlebih dahulu"' : 'title="Salin Link Verifikasi QR"'}>🔗</button>
+            ${revokeBtn}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function selectCertPreview(studentId) {
+      const sel = document.getElementById('cert-student-filter');
+      sel.value = studentId;
+      renderCertificatePreview();
+      document.getElementById('cert-preview-container').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function copyCertVerifyLink(kodeVerifikasi) {
+      const url = buildVerificationUrl(kodeVerifikasi);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          showToast('Tautan verifikasi QR berhasil disalin ke clipboard!');
+        }).catch(() => {
+          prompt('Salin tautan verifikasi sertifikat berikut:', url);
+        });
+      } else {
+        prompt('Salin tautan verifikasi sertifikat berikut:', url);
+      }
+    }
+
+    async function handleIssueCertificates() {
+      const activeObj = getActiveClassObj();
+      if (!activeObj || !activeObj.id) return;
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      if (classStudents.length === 0) {
+        alert('Belum ada data santri di kelas ini.');
+        return;
+      }
+
+      if (!confirm(`Terbitkan / perbarui nomor sertifikat resmi & kode QR verifikasi ke Google Sheets untuk ${classStudents.length} santri di Kelas ${activeObj.namaKelas}?\n\nCatatan: Santri yang sudah pernah diterbitkan pada semester ini akan mempertahankan nomor & kode QR lamanya agar cetakan sebelumnya tetap valid.`)) {
+        return;
+      }
+
+      const btn = document.getElementById('btn-issue-certs');
+      btn.disabled = true;
+      btn.textContent = '⏳ Menerbitkan Sertifikat & QR...';
+      setSyncState('busy', 'Menerbitkan Sertifikat...');
+
+      try {
+        const res = await callApi('issueCertificates', { kelasId: activeClassId });
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        showToast(res.message || 'Sertifikat berhasil diterbitkan!');
+      } catch (err) {
+        setSyncState('err', 'Gagal Terbit');
+        alert('Gagal menerbitkan sertifikat: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📜 Terbitkan / Sinkronkan Nomor & QR Kelas Ini';
+      }
+    }
+
+    async function handleToggleCertStatus(kodeVerifikasi, nextStatus) {
+      const msg = nextStatus === 'DICABUT'
+        ? `Cabut keabsahan sertifikat dengan kode ${kodeVerifikasi}?\nJika QR Code dipindai, sistem akan menampilkan peringatan bahwa sertifikat telah dicabut.`
+        : `Aktifkan kembali keabsahan sertifikat dengan kode ${kodeVerifikasi} menjadi SAH?`;
+
+      if (!confirm(msg)) return;
+
+      setSyncState('busy', 'Memperbarui Status...');
+      try {
+        const res = await callApi('toggleCertificateStatus', {
+          kodeVerifikasi,
+          status: nextStatus
+        });
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        showToast(res.message);
+      } catch (err) {
+        setSyncState('err', 'Gagal');
+        alert(err.message);
+      }
+    }
+
+    function buildCertificatePageHTML(student, indexInClass) {
+      const vm = getStudentCertificateViewModel(student, indexInClass);
+      const avgComma = Number(vm.rataRata || 0).toFixed(2).replace('.', ',');
+      const verifyUrl = buildVerificationUrl(vm.kodeVerifikasi);
+      const qrSvg = generateQrSvgMarkup(verifyUrl);
+      const draftRibbon = !vm.isIssued
+        ? `<div class="cert-draft-ribbon">PRATINJAU DRAFT — KLIK TERBITKAN UNTUK AKTIFKAN QR</div>`
+        : (vm.status === 'DICABUT'
+            ? `<div class="cert-draft-ribbon" style="background:rgba(220,38,38,0.92);">SERTIFIKAT DICABUT</div>`
+            : '');
+
+      return `
+        <div class="cert-page">
+          ${draftRibbon}
+          <div class="cert-border-outer">
+            <div class="cert-border-gold">
+              <div class="cert-border-inner">
+                <!-- 4 Corner Ornaments -->
+                <svg class="cert-corner cert-corner-tl" viewBox="0 0 100 100">
+                  <path d="M2,2 L68,2 L68,10 L10,10 L10,68 L2,68 Z" fill="#0f5c54"/>
+                  <path d="M14,14 L52,14 L52,19 L19,19 L19,52 L14,52 Z" fill="#c59b27"/>
+                  <polygon points="24,24 40,24 24,40" fill="#0f5c54"/>
+                  <circle cx="38" cy="38" r="4" fill="#c59b27"/>
+                </svg>
+                <svg class="cert-corner cert-corner-tr" viewBox="0 0 100 100">
+                  <path d="M2,2 L68,2 L68,10 L10,10 L10,68 L2,68 Z" fill="#0f5c54"/>
+                  <path d="M14,14 L52,14 L52,19 L19,19 L19,52 L14,52 Z" fill="#c59b27"/>
+                  <polygon points="24,24 40,24 24,40" fill="#0f5c54"/>
+                  <circle cx="38" cy="38" r="4" fill="#c59b27"/>
+                </svg>
+                <svg class="cert-corner cert-corner-bl" viewBox="0 0 100 100">
+                  <path d="M2,2 L68,2 L68,10 L10,10 L10,68 L2,68 Z" fill="#0f5c54"/>
+                  <path d="M14,14 L52,14 L52,19 L19,19 L19,52 L14,52 Z" fill="#c59b27"/>
+                  <polygon points="24,24 40,24 24,40" fill="#0f5c54"/>
+                  <circle cx="38" cy="38" r="4" fill="#c59b27"/>
+                </svg>
+                <svg class="cert-corner cert-corner-br" viewBox="0 0 100 100">
+                  <path d="M2,2 L68,2 L68,10 L10,10 L10,68 L2,68 Z" fill="#0f5c54"/>
+                  <path d="M14,14 L52,14 L52,19 L19,19 L19,52 L14,52 Z" fill="#c59b27"/>
+                  <polygon points="24,24 40,24 24,40" fill="#0f5c54"/>
+                  <circle cx="38" cy="38" r="4" fill="#c59b27"/>
+                </svg>
+
+                <!-- Watermark -->
+                <svg class="cert-watermark" viewBox="0 0 200 200">
+                  <rect x="35" y="35" width="130" height="130" fill="none" stroke="#0f5c54" stroke-width="6"/>
+                  <rect x="35" y="35" width="130" height="130" fill="none" stroke="#0f5c54" stroke-width="6" transform="rotate(45 100 100)"/>
+                  <circle cx="100" cy="100" r="48" fill="none" stroke="#c59b27" stroke-width="5"/>
+                </svg>
+
+                <div class="cert-content-layer">
+                  <!-- HEADER -->
+                  <div>
+                    <div class="cert-basmalah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+                    <div class="cert-school-name">${escapeHtml(settings.sekolah)}</div>
+                    <div class="cert-school-sub">${escapeHtml(settings.subSekolah || DEFAULT_SETTINGS_MAP_SUB)}</div>
+                  </div>
+
+                  <!-- TITLE -->
+                  <div class="cert-title-block">
+                    <div class="cert-arabic-title">شَهَادَةُ التَّحْفِيظ</div>
+                    <div class="cert-main-title">SERTIFIKAT TAHFIZH AL-QUR'AN</div>
+                    <div class="cert-number">Nomor: ${escapeHtml(vm.noSertifikat)}</div>
+                  </div>
+
+                  <!-- RECIPIENT -->
+                  <div class="cert-recipient-block">
+                    <div class="cert-given-to">Diberikan dengan penuh rasa syukur dan bangga kepada:</div>
+                    <div class="cert-student-name">${escapeHtml(vm.namaSantri)}</div>
+                    <div class="cert-student-meta">KELAS : ${escapeHtml(vm.namaKelas)} &nbsp;&nbsp;|&nbsp;&nbsp; SEMESTER : ${escapeHtml(vm.semester)} &nbsp;&nbsp;|&nbsp;&nbsp; TAHUN PELAJARAN : ${escapeHtml(vm.tahunPelajaran)}</div>
+                  </div>
+
+                  <!-- ACHIEVEMENT & PREDICATE -->
+                  <div class="cert-achievement-block">
+                    <div class="cert-achievement-desc">
+                      Telah lulus ujian Munaqasyah / Setoran Hafalan Al-Qur'an dengan capaian hafalan sebanyak
+                      <span class="cert-surah-highlight">${escapeHtml(vm.suratRingkas)}</span>
+                      dan dinyatakan memperoleh hasil sebagai berikut:
+                    </div>
+
+                    <table class="cert-predicate-table">
+                      <tr>
+                        <td style="width:28%;">
+                          <div class="cert-metric-label">Jumlah Hafalan</div>
+                          <div class="cert-metric-value">${vm.jumlahSurat} Surat</div>
+                        </td>
+                        <td style="width:28%;">
+                          <div class="cert-metric-label">Nilai Rata-Rata</div>
+                          <div class="cert-metric-value">${escapeHtml(avgComma)}</div>
+                        </td>
+                        <td style="width:44%;">
+                          <div class="cert-metric-label">Predikat Penghargaan</div>
+                          <div class="cert-predicate-value">${escapeHtml(vm.predikatArab)} &mdash; ${escapeHtml(vm.predikatLatin)}</div>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <div class="cert-prayer-text">
+                      &ldquo;Semoga Allah Subhanahu wa Ta'ala senantiasa menjaga hafalannya, menjadikannya Ahlul Qur'an, serta memberi keberkahan ilmu dan amal.&rdquo;
+                    </div>
+                  </div>
+
+                  <!-- SIGNATURES + QR VERIFICATION -->
+                  <table class="cert-sig-table">
+                    <tr>
+                      <td style="width:38%;">
+                        <div>&nbsp;</div>
+                        <div>Musyrif / Pembimbing Tahfizh,</div>
+                        <div class="cert-sig-space"></div>
+                        <div class="cert-sig-name">${escapeHtml(vm.musyrif)}</div>
+                        <div class="cert-sig-role">Pembimbing Tahfizh Kelas ${escapeHtml(vm.namaKelas)}</div>
+                      </td>
+                      <td style="width:24%;">
+                        <div class="cert-qr-wrap">
+                          <div class="cert-qr-frame">${qrSvg}</div>
+                          <div class="cert-qr-caption">Verifikasi Keaslian</div>
+                          <div class="cert-qr-subcaption">Pindai QR &bull; ${escapeHtml(vm.kodeVerifikasi)}</div>
+                        </div>
+                      </td>
+                      <td style="width:38%;">
+                        <div>${escapeHtml(vm.tanggalTerbit)}</div>
+                        <div>Kepala ${escapeHtml(settings.sekolah)},</div>
+                        <div class="cert-sig-space"></div>
+                        <div class="cert-sig-name">${escapeHtml(vm.kepalaMadrasah)}</div>
+                        <div class="cert-sig-role">Kepala Madrasah</div>
+                      </td>
+                    </tr>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const DEFAULT_SETTINGS_MAP_SUB = "PROGRAM TAHFIZH AL-QUR'AN • KECAMATAN KAMPAR, KABUPATEN KAMPAR";
+
+    function renderCertificatePreview() {
+      const container = document.getElementById('cert-preview-container');
+      if (!container) return;
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const filterVal = document.getElementById('cert-student-filter').value;
+
+      if (classStudents.length === 0) {
+        container.innerHTML = `<div style="background:white; padding:32px; border-radius:8px; text-align:center; color:var(--muted);">Belum ada santri untuk dibuatkan sertifikat pada kelas ini.</div>`;
+        return;
+      }
+
+      const items = [];
+      classStudents.forEach((s, idx) => {
+        if (filterVal === 'ALL' || s.id === filterVal) {
+          items.push(buildCertificatePageHTML(s, idx));
+        }
+      });
+
+      container.innerHTML = items.join('');
+    }
+
+    function printSelectedCertificates() {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const filterVal = document.getElementById('cert-student-filter').value;
+      const htmlItems = [];
+      classStudents.forEach((s, idx) => {
+        if (filterVal === 'ALL' || s.id === filterVal) {
+          htmlItems.push(buildCertificatePageHTML(s, idx));
+        }
+      });
+
+      if (htmlItems.length === 0) {
+        alert('Tidak ada sertifikat untuk dicetak.');
+        return;
+      }
+
+      setPrintOrientation('landscape');
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = htmlItems.join('');
+      window.print();
+    }
+
+    function printSingleCertificate(studentId) {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const idx = classStudents.findIndex(s => s.id === studentId);
+      if (idx < 0) return;
+
+      setPrintOrientation('landscape');
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = buildCertificatePageHTML(classStudents[idx], idx);
+      window.print();
+    }
+
+    /* ================= KONFIRMASI HAPUS BERTINGKAT & TONG SAMPAH ================= */
+    function openDeleteModal(studentId) {
+      const target = students.find(s => s.id === studentId);
+      if (!target) return;
+      const cls = classes.find(c => c.id === target.kelasId) || getActiveClassObj();
+      if (cls.terkunci) {
+        alert('Kelas ini sedang TERKUNCI (Final).');
+        return;
+      }
+
+      document.getElementById('del-student-id').value = target.id;
+      document.getElementById('del-student-name').textContent = target.nama;
+      document.getElementById('del-student-class').textContent = `Kelas ${cls.namaKelas} • ${target.surahs.length} Surat`;
+      document.getElementById('del-confirm-input').value = '';
+      document.getElementById('delete-modal').classList.add('open');
+      setTimeout(() => document.getElementById('del-confirm-input').focus(), 80);
+    }
+
+    function closeDeleteModal() {
+      document.getElementById('delete-modal').classList.remove('open');
+    }
+
+    async function executeDeleteSantri() {
+      const typed = document.getElementById('del-confirm-input').value.trim().toUpperCase();
+      if (typed !== 'HAPUS') {
+        alert('Konfirmasi belum sesuai. Silakan ketik kata HAPUS dengan benar.');
+        return;
+      }
+
+      const studentId = document.getElementById('del-student-id').value;
+      const btn = document.getElementById('btn-confirm-delete');
+      btn.disabled = true;
+      btn.textContent = '⏳ Memindahkan...';
+      setSyncState('busy', 'Menghapus...');
+
+      try {
+        const res = await callApi('deleteStudent', { studentId });
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        closeDeleteModal();
+        showToast(res.message || 'Data dipindahkan ke Tong Sampah.');
+      } catch (err) {
+        setSyncState('err', 'Gagal Hapus');
+        alert('Gagal menghapus data: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🗑️ Ya, Pindahkan ke Tong Sampah';
+      }
+    }
+
+    function renderTrashTable() {
+      document.getElementById('trash-count-badge').textContent = trashList.length;
+      const tbody = document.getElementById('trash-tbody');
+      tbody.innerHTML = '';
+
+      if (trashList.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">Tong sampah kosong. Tidak ada data santri yang terhapus.</td></tr>`;
+        return;
+      }
+
+      trashList.forEach((t, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i + 1}</td>
+          <td><strong>${escapeHtml(t.nama)}</strong></td>
+          <td>${escapeHtml(t.namaKelas || t.kelasId)}</td>
+          <td style="font-size:0.83rem;">${escapeHtml(t.ringkasan || '-')}</td>
+          <td><strong>${Number(t.avg || 0).toFixed(2)}</strong></td>
+          <td>${escapeHtml(t.deletedBy || '-')}</td>
+          <td>
+            <button class="btn btn-success btn-sm" onclick="restoreDeletedSantri('${escapeAttr(t.id)}')">♻️ Pulihkan Data</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function restoreDeletedSantri(studentId) {
+      if (!confirm('Pulihkan kembali data santri ini ke daftar nilai kelasnya?')) return;
+      setSyncState('busy', 'Memulihkan...');
+      try {
+        const res = await callApi('restoreStudent', { studentId });
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        showToast(res.message || 'Data santri berhasil dipulihkan.');
+      } catch (err) {
+        setSyncState('err', 'Gagal Pulihkan');
+        alert('Gagal memulihkan data: ' + err.message);
+      }
+    }
+
+    /* ================= PENGATURAN AKUN GURU, MULTI-KELAS & LOG ================= */
+    function renderUsersManagerList() {
+      const container = document.getElementById('users-list-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      usersList.forEach((u) => {
+        const allowedArr = String(u.kelasAkses || '')
+          .split(',')
+          .map(x => x.trim())
+          .filter(Boolean);
+
+        const checkboxesHTML = classes.map(c => {
+          const checked = u.role === 'SUPERADMIN' || allowedArr.includes(c.id) ? 'checked' : '';
+          const disabled = u.role === 'SUPERADMIN' ? 'disabled' : '';
+          return `
+            <label class="class-check-chip">
+              <input type="checkbox" class="u-class-chk" value="${escapeAttr(c.id)}" ${checked} ${disabled} />
+              Kelas ${escapeHtml(c.namaKelas)}
+            </label>
+          `;
+        }).join('');
+
+        const card = document.createElement('div');
+        card.className = 'user-item-card';
+        card.innerHTML = `
+          <div class="user-item-grid">
+            <div class="form-group">
+              <label>Username Login</label>
+              <input type="text" class="u-username" value="${escapeAttr(u.username)}" placeholder="cth: musyrif_8a" />
+            </div>
+            <div class="form-group">
+              <label>Password</label>
+              <input type="text" class="u-password" value="${escapeAttr(u.password)}" placeholder="Min. 6 karakter" />
+            </div>
+            <div class="form-group">
+              <label>Nama Lengkap Guru / Musyrif</label>
+              <input type="text" class="u-nama" value="${escapeAttr(u.nama)}" placeholder="Nama lengkap..." />
+            </div>
+            <div class="form-group">
+              <label>Peran Hak Akses</label>
+              <select class="u-role" onchange="onUserRoleSelectChange(this)">
+                <option value="MUSYRIF" ${u.role === 'MUSYRIF' ? 'selected' : ''}>MUSYRIF (Hanya Kelas Tertentu)</option>
+                <option value="SUPERADMIN" ${u.role === 'SUPERADMIN' ? 'selected' : ''}>SUPERADMIN (Semua Kelas &amp; Pengaturan)</option>
+              </select>
+            </div>
+            <div>
+              <button type="button" class="btn btn-danger btn-sm" onclick="removeUserCard(this)" title="Hapus Akun">🗑️ Hapus</button>
+            </div>
+          </div>
+          <div class="class-checkbox-list">
+            <span style="font-size:0.8rem; font-weight:700; color:var(--muted); align-self:center;">Hak Akses Kelas:</span>
+            ${checkboxesHTML || '<span style="font-size:0.8rem; color:var(--muted);">Simpan daftar kelas terlebih dahulu.</span>'}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function onUserRoleSelectChange(sel) {
+      const card = sel.closest('.user-item-card');
+      const isSuper = sel.value === 'SUPERADMIN';
+      card.querySelectorAll('.u-class-chk').forEach(chk => {
+        chk.disabled = isSuper;
+        if (isSuper) chk.checked = true;
+      });
+    }
+
+    function addUserCard() {
+      const container = document.getElementById('users-list-container');
+      const checkboxesHTML = classes.map(c => `
+        <label class="class-check-chip">
+          <input type="checkbox" class="u-class-chk" value="${escapeAttr(c.id)}" />
+          Kelas ${escapeHtml(c.namaKelas)}
+        </label>
+      `).join('');
+
+      const card = document.createElement('div');
+      card.className = 'user-item-card';
+      card.innerHTML = `
+        <div class="user-item-grid">
+          <div class="form-group">
+            <label>Username Login</label>
+            <input type="text" class="u-username" value="" placeholder="cth: musyrif_8b" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="text" class="u-password" value="tahfizh2025" placeholder="Min. 6 karakter" />
+          </div>
+          <div class="form-group">
+            <label>Nama Lengkap Guru / Musyrif</label>
+            <input type="text" class="u-nama" value="" placeholder="Nama lengkap..." />
+          </div>
+          <div class="form-group">
+            <label>Peran Hak Akses</label>
+            <select class="u-role" onchange="onUserRoleSelectChange(this)">
+              <option value="MUSYRIF" selected>MUSYRIF (Hanya Kelas Tertentu)</option>
+              <option value="SUPERADMIN">SUPERADMIN (Semua Kelas &amp; Pengaturan)</option>
+            </select>
+          </div>
+          <div>
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeUserCard(this)" title="Hapus Akun">🗑️ Hapus</button>
+          </div>
+        </div>
+        <div class="class-checkbox-list">
+          <span style="font-size:0.8rem; font-weight:700; color:var(--muted); align-self:center;">Hak Akses Kelas:</span>
+          ${checkboxesHTML}
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function removeUserCard(btn) {
+      const container = document.getElementById('users-list-container');
+      if (container.children.length <= 1) {
+        alert('Minimal harus tersedia 1 akun pengguna.');
+        return;
+      }
+      if (confirm('Hapus akun pengguna ini?')) {
+        btn.closest('.user-item-card').remove();
+      }
+    }
+
+    async function saveUsersList() {
+      const nextUsers = [];
+      document.querySelectorAll('#users-list-container .user-item-card').forEach(card => {
+        const username = card.querySelector('.u-username').value.trim();
+        const password = card.querySelector('.u-password').value.trim();
+        const nama = card.querySelector('.u-nama').value.trim();
+        const role = card.querySelector('.u-role').value;
+        const checkedClasses = [];
+        card.querySelectorAll('.u-class-chk:checked').forEach(chk => {
+          checkedClasses.push(chk.value);
+        });
+        nextUsers.push({
+          username,
+          password,
+          nama,
+          role,
+          kelasAkses: role === 'SUPERADMIN' ? 'ALL' : checkedClasses.join(',')
+        });
+      });
+
+      setSyncState('busy', 'Menyimpan Akun...');
+      try {
+        const res = await callApi('saveUsers', { users: nextUsers });
+        const selfUpdated = nextUsers.find(u => u.username === authCreds.username);
+        if (selfUpdated) {
+          authCreds.password = selfUpdated.password;
+        }
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        showToast(res.message || 'Akun guru berhasil disimpan.');
+      } catch (err) {
+        setSyncState('err', 'Gagal Simpan');
+        alert(err.message);
+      }
+    }
+
+    function renderClassManagerList() {
+      const container = document.getElementById('kelas-list-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      classes.forEach((c, idx) => {
+        const count = students.filter(s => s.kelasId === c.id).length;
+        const row = document.createElement('div');
+        row.className = 'kelas-row';
+        row.dataset.id = c.id;
+        row.dataset.terkunci = c.terkunci ? 'true' : 'false';
+        row.innerHTML = `
+          <div class="kelas-no" style="text-align:center; font-weight:700;">${idx + 1}</div>
+          <div>
+            <input type="text" class="k-name" placeholder="Nama Kelas (cth: VIII.A)" value="${escapeAttr(c.namaKelas)}" />
+          </div>
+          <div>
+            <input type="text" class="k-musyrif" placeholder="Nama Musyrif / Ustadz..." value="${escapeAttr(c.musyrif)}" />
+          </div>
+          <div style="font-size:0.83rem; color:var(--muted); font-weight:600; text-align:center;">
+            ${count} Santri
+          </div>
+          <div style="text-align:center;">
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeClassRow(this)" title="Hapus Kelas">✕</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function addClassRow() {
+      const container = document.getElementById('kelas-list-container');
+      const newId = 'KLS-' + Date.now() + '-' + Math.floor(Math.random() * 100);
+      const nextNo = container.children.length + 1;
+      const row = document.createElement('div');
+      row.className = 'kelas-row';
+      row.dataset.id = newId;
+      row.dataset.terkunci = 'false';
+      row.innerHTML = `
+        <div class="kelas-no" style="text-align:center; font-weight:700;">${nextNo}</div>
+        <div>
+          <input type="text" class="k-name" placeholder="Nama Kelas (cth: VIII.B)" value="" />
+        </div>
+        <div>
+          <input type="text" class="k-musyrif" placeholder="Nama Musyrif / Ustadz..." value="" />
+        </div>
+        <div style="font-size:0.83rem; color:var(--muted); font-weight:600; text-align:center;">
+          0 Santri
+        </div>
+        <div style="text-align:center;">
+          <button type="button" class="btn btn-danger btn-sm" onclick="removeClassRow(this)" title="Hapus Kelas">✕</button>
+        </div>
+      `;
+      container.appendChild(row);
+    }
+
+    function removeClassRow(btn) {
+      const container = document.getElementById('kelas-list-container');
+      if (container.children.length <= 1) {
+        alert('Minimal harus ada 1 kelas.');
+        return;
+      }
+      const row = btn.closest('.kelas-row');
+      const kId = row.dataset.id;
+      const count = students.filter(s => s.kelasId === kId).length;
+      if (count > 0) {
+        alert(`Kelas ini masih memiliki ${count} santri aktif. Hapus atau pindahkan santri terlebih dahulu sebelum menghapus kelas.`);
+        return;
+      }
+      row.remove();
+      document.querySelectorAll('#kelas-list-container .kelas-row').forEach((r, i) => {
+        r.querySelector('.kelas-no').textContent = i + 1;
+      });
+    }
+
+    function populateSettingsForm() {
+      document.getElementById('set-sekolah').value = settings.sekolah || '';
+      document.getElementById('set-sub-sekolah').value = settings.subSekolah || DEFAULT_SETTINGS_MAP_SUB;
+      document.getElementById('set-judul').value = settings.judul || '';
+      document.getElementById('set-semester').value = settings.semester || 'GANJIL';
+      document.getElementById('set-tp').value = settings.tp || '';
+      document.getElementById('set-tanggal').value = settings.tanggal || '';
+      document.getElementById('set-kepala').value = settings.kepala || '';
+      document.getElementById('set-format-cert').value = settings.formatNoSertifikat || 'SRT-THZ/MTs-MP/XII/2025';
+      document.getElementById('set-verify-url').value = settings.verifyBaseUrl || '';
+    }
+
+    async function saveClassesAndSettings() {
+      const nextClasses = [];
+      let valid = true;
+      document.querySelectorAll('#kelas-list-container .kelas-row').forEach(row => {
+        const id = row.dataset.id;
+        const namaKelas = row.querySelector('.k-name').value.trim();
+        const musyrif = row.querySelector('.k-musyrif').value.trim();
+        const terkunci = row.dataset.terkunci === 'true';
+        if (!namaKelas) valid = false;
+        nextClasses.push({ id, namaKelas, musyrif, terkunci });
+      });
+
+      if (!valid || nextClasses.length === 0) {
+        alert('Pastikan semua nama kelas sudah diisi dan minimal terdapat 1 kelas.');
+        return;
+      }
+
+      const nextSettings = {
+        sekolah: document.getElementById('set-sekolah').value.trim(),
+        subSekolah: document.getElementById('set-sub-sekolah').value.trim(),
+        judul: document.getElementById('set-judul').value.trim(),
+        semester: document.getElementById('set-semester').value,
+        tp: document.getElementById('set-tp').value.trim(),
+        tanggal: document.getElementById('set-tanggal').value.trim(),
+        kepala: document.getElementById('set-kepala').value.trim(),
+        formatNoSertifikat: document.getElementById('set-format-cert').value.trim(),
+        verifyBaseUrl: document.getElementById('set-verify-url').value.trim()
+      };
+
+      setSyncState('busy', 'Menyimpan Pengaturan...');
+      try {
+        const res = await callApi('saveClassesAndSettings', {
+          settings: nextSettings,
+          classes: nextClasses
+        });
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        showToast('Daftar kelas, identitas & format sertifikat berhasil disimpan!');
+      } catch (err) {
+        setSyncState('err', 'Gagal Simpan');
+        alert(err.message);
+      }
+    }
+
+    async function handleChangePassword() {
+      const oldPass = document.getElementById('pwd-old').value.trim();
+      const newPass = document.getElementById('pwd-new').value.trim();
+      const confirmPass = document.getElementById('pwd-confirm').value.trim();
+
+      if (!oldPass || !newPass || !confirmPass) {
+        alert('Harap isi password lama, password baru, dan konfirmasi password baru.');
+        return;
+      }
+      if (oldPass !== authCreds.password) {
+        alert('Password lama tidak sesuai dengan sesi login saat ini.');
+        return;
+      }
+      if (newPass.length < 6) {
+        alert('Password baru minimal 6 karakter.');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        alert('Konfirmasi password baru tidak cocok.');
+        return;
+      }
+
+      setSyncState('busy', 'Memperbarui Password...');
+      try {
+        await callApi('changePassword', { newPassword: newPass });
+        authCreds.password = newPass;
+        updateSessionCache();
+        document.getElementById('pwd-old').value = '';
+        document.getElementById('pwd-new').value = '';
+        document.getElementById('pwd-confirm').value = '';
+        setSyncState('ok', 'Tersinkron');
+        showToast('Password Anda berhasil diperbarui!');
+      } catch (err) {
+        setSyncState('err', 'Gagal Update');
+        alert(err.message);
+      }
+    }
+
+    function renderLogsTable() {
+      const tbody = document.getElementById('logs-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (logsList.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:16px; color:var(--muted);">Belum ada riwayat aktivitas tercatat.</td></tr>`;
+        return;
+      }
+      logsList.forEach(log => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="white-space:nowrap; font-size:0.82rem;">${escapeHtml(log.waktu)}</td>
+          <td><strong>${escapeHtml(log.username)}</strong></td>
+          <td>${escapeHtml(log.role)}</td>
+          <td><span class="badge badge-b">${escapeHtml(log.aksi)}</span></td>
+          <td style="font-size:0.84rem;">${escapeHtml(log.detail)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateNavbarSubtitle() {
+      const activeObj = getActiveClassObj();
+      document.getElementById('nav-subtitle').textContent =
+        `${settings.sekolah} • Kelas ${activeObj.namaKelas} • Semester ${settings.semester} • TP. ${settings.tp}`;
+    }
+
+    /* ================= RENDER HTML RAPOR A4 PORTRAIT (TANPA PERINGKAT) ================= */
+    function buildRaporPageHTML(student) {
+      const classObj = classes.find(c => c.id === student.kelasId) || getActiveClassObj();
+      const surahList = Array.isArray(student.surahs) ? student.surahs : [];
+      let rowsHTML = '';
+
+      if (surahList.length === 0) {
+        rowsHTML = `
+          <tr>
+            <td class="text-center">1</td>
+            <td>-</td>
+            <td class="text-center">0</td>
+            <td class="text-center">0</td>
+            <td class="text-center">0</td>
+            <td class="text-center font-bold">0</td>
+          </tr>
+        `;
+      } else {
+        surahList.forEach((item, i) => {
+          const sub = (Number(item.kelancaran) || 0) + (Number(item.makhraj) || 0) + (Number(item.tajwid) || 0);
+          rowsHTML += `
+            <tr>
+              <td class="text-center">${i + 1}</td>
+              <td>${escapeHtml(item.surah)}</td>
+              <td class="text-center">${item.kelancaran}</td>
+              <td class="text-center">${item.makhraj}</td>
+              <td class="text-center">${item.tajwid}</td>
+              <td class="text-center font-bold">${sub}</td>
+            </tr>
+          `;
+        });
+      }
+
+      const formatAbsen = (val) => (val && Number(val) > 0) ? `${val} Hari` : '- Hari';
+
+      return `
+        <div class="rapor-page">
+          <div class="rapor-header">
+            <div>LAPORAN HASIL</div>
+            <div>${escapeHtml(settings.judul)}</div>
+            <div>${escapeHtml(settings.sekolah)}</div>
+            <div>TP. ${escapeHtml(settings.tp)}</div>
+          </div>
+
+          <table class="rapor-meta">
+            <tr>
+              <td style="width:14%;">NAMA</td>
+              <td style="width:44%;">: ${escapeHtml(student.nama)}</td>
+              <td style="width:22%;">SEMESTER</td>
+              <td style="width:20%;">: ${escapeHtml(settings.semester)}</td>
+            </tr>
+            <tr>
+              <td>KELAS</td>
+              <td>: ${escapeHtml(classObj.namaKelas)}</td>
+              <td>TAHUN PELAJARAN</td>
+              <td>: ${escapeHtml(settings.tp)}</td>
+            </tr>
+          </table>
+
+          <table class="rapor-table">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width:6%;">NO</th>
+                <th rowspan="2" style="width:34%;">SURAT</th>
+                <th colspan="3">PENILAIAN</th>
+                <th rowspan="2" style="width:15%;">JUMLAH</th>
+              </tr>
+              <tr>
+                <th style="width:15%;">KELANCARAN</th>
+                <th style="width:15%;">MAKHRAJ</th>
+                <th style="width:15%;">TAJWID</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHTML}
+              <tr>
+                <td colspan="5" class="font-bold">JUMLAH</td>
+                <td class="text-center font-bold">${student.totalScore}</td>
+              </tr>
+              <tr>
+                <td colspan="5" class="font-bold">RATA-RATA NILAI</td>
+                <td class="text-center font-bold">${student.avg.toFixed(2)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="rapor-bottom-grid">
+            <table class="rapor-adab-table">
+              <thead>
+                <tr><th>ADAB / SIKAP</th></tr>
+              </thead>
+              <tbody>
+                <tr><td style="font-size:15pt; padding:16px;">${escapeHtml(student.adab)}</td></tr>
+              </tbody>
+            </table>
+
+            <table class="rapor-absen-table">
+              <thead>
+                <tr>
+                  <th colspan="2">ABSENSI</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="width:62%;">1. SAKIT</td>
+                  <td class="text-center">${formatAbsen(student.sakit)}</td>
+                </tr>
+                <tr>
+                  <td>2. IZIN</td>
+                  <td class="text-center">${formatAbsen(student.izin)}</td>
+                </tr>
+                <tr>
+                  <td>3. TANPA KET</td>
+                  <td class="text-center">${formatAbsen(student.alpha)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <table class="rapor-ttd">
+            <tr>
+              <td></td>
+              <td></td>
+              <td>${escapeHtml(settings.tanggal)}</td>
+            </tr>
+            <tr>
+              <td>Orang tua / wali</td>
+              <td>Musyrif / Ustadz</td>
+              <td>Kepala Madrasah</td>
+            </tr>
+            <tr>
+              <td class="ttd-space"></td>
+              <td class="ttd-space"></td>
+              <td class="ttd-space"></td>
+            </tr>
+            <tr>
+              <td>( ........................................ )</td>
+              <td class="ttd-name">${escapeHtml(classObj.musyrif)}</td>
+              <td class="ttd-name">${escapeHtml(settings.kepala)}</td>
+            </tr>
+          </table>
+        </div>
+      `;
+    }
+
+    function updatePreviewFilter() {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const sel = document.getElementById('preview-filter');
+      const current = sel.value;
+      sel.innerHTML = `<option value="ALL">Tampilkan Semua Santri (${classStudents.length})</option>`;
+      classStudents.forEach((s, idx) => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${idx + 1}. ${s.nama}`;
+        sel.appendChild(opt);
+      });
+      if ([...sel.options].some(o => o.value === current)) {
+        sel.value = current;
+      }
+    }
+
+    function renderPreview() {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const filterVal = document.getElementById('preview-filter').value;
+      const container = document.getElementById('preview-container');
+
+      const toRender = filterVal === 'ALL'
+        ? classStudents
+        : classStudents.filter(s => s.id === filterVal);
+
+      if (toRender.length === 0) {
+        container.innerHTML = `<div style="background:white; padding:32px; border-radius:8px; text-align:center; color:var(--muted);">Belum ada santri untuk dicetak pada kelas ini.</div>`;
+        return;
+      }
+
+      container.innerHTML = toRender.map(s => buildRaporPageHTML(s)).join('');
+    }
+
+    function printAllRapor() {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      if (classStudents.length === 0) {
+        alert('Belum ada data santri pada kelas aktif untuk dicetak.');
+        return;
+      }
+      setPrintOrientation('portrait');
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = classStudents.map(s => buildRaporPageHTML(s)).join('');
+      window.print();
+    }
+
+    function printSelectedRapor() {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const filterVal = document.getElementById('preview-filter').value;
+      const toRender = filterVal === 'ALL'
+        ? classStudents
+        : classStudents.filter(s => s.id === filterVal);
+      if (toRender.length === 0) {
+        alert('Tidak ada rapor untuk dicetak.');
+        return;
+      }
+      setPrintOrientation('portrait');
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = toRender.map(s => buildRaporPageHTML(s)).join('');
+      window.print();
+    }
+
+    function printSingleRapor(studentId) {
+      const classStudents = getEnrichedStudentsByClass(activeClassId);
+      const target = classStudents.find(s => s.id === studentId);
+      if (!target) return;
+      setPrintOrientation('portrait');
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = buildRaporPageHTML(target);
+      window.print();
+    }
+
+    /* ================= EXPORT EXCEL (.XLSX) ================= */
+    function exportToExcel(allClasses = false) {
+      if (typeof XLSX === 'undefined') {
+        alert('Pustaka Excel membutuhkan koneksi internet. Pastikan terhubung internet lalu muat ulang halaman.');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const targetClasses = allClasses ? classes : [getActiveClassObj()];
+
+      targetClasses.forEach(cls => {
+        const classStudents = getEnrichedStudentsByClass(cls.id);
+        const rekapRows = [
+          [settings.judul],
+          [settings.sekolah],
+          [`KELAS: ${cls.namaKelas} | MUSYRIF: ${cls.musyrif} | SEMESTER: ${settings.semester} | TP: ${settings.tp}`],
+          [],
+          ['NO', 'NAMA SANTRI', 'DAFTAR SURAT & NILAI (K/M/T)', 'JUMLAH SURAT', 'TOTAL NILAI', 'RATA-RATA', 'PREDIKAT', 'ADAB', 'SAKIT', 'IZIN', 'TANPA KET']
+        ];
+
+        classStudents.forEach((s, i) => {
+          const detailSurat = s.surahs.map(x => `${x.surah} (${x.kelancaran}/${x.makhraj}/${x.tajwid})`).join(', ');
+          const pred = getTahfizhPredicate(s.avg);
+          rekapRows.push([
+            i + 1,
+            s.nama,
+            detailSurat,
+            s.surahs.length,
+            s.totalScore,
+            Number(s.avg.toFixed(2)),
+            pred.latin,
+            s.adab,
+            s.sakit,
+            s.izin,
+            s.alpha
+          ]);
+        });
+
+        const wsRekap = XLSX.utils.aoa_to_sheet(rekapRows);
+        wsRekap['!cols'] = [
+          { wch: 5 }, { wch: 28 }, { wch: 45 }, { wch: 13 }, { wch: 13 },
+          { wch: 12 }, { wch: 15 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 11 }
+        ];
+        const sheetTitle = `REKAP ${cls.namaKelas}`.substring(0, 30).replace(/[\/?*[\]]/g, '');
+        XLSX.utils.book_append_sheet(wb, wsRekap, sheetTitle);
+
+        if (!allClasses) {
+          classStudents.forEach((s, i) => {
+            const rows = [
+              ['LAPORAN HASIL'],
+              [settings.judul],
+              [settings.sekolah],
+              [`TP. ${settings.tp}`],
+              [],
+              ['NAMA :', s.nama, '', '', 'SEMESTER :', settings.semester],
+              ['KELAS :', cls.namaKelas, '', '', 'TAHUN PELAJARAN :', settings.tp],
+              ['NO', 'SURAT', 'KELANCARAN', 'MAKHRAJ', 'TAJWID', 'JUMLAH']
+            ];
+
+            s.surahs.forEach((item, idx) => {
+              rows.push([
+                idx + 1,
+                item.surah,
+                item.kelancaran,
+                item.makhraj,
+                item.tajwid,
+                item.kelancaran + item.makhraj + item.tajwid
+              ]);
+            });
+
+            rows.push(['JUMLAH', '', '', '', '', s.totalScore]);
+            rows.push(['RATA-RATA NILAI', '', '', '', '', Number(s.avg.toFixed(2))]);
+            rows.push([]);
+            rows.push(['ADAB/SIKAP', '', '', '', 'ABSENSI', 'HARI']);
+            rows.push([s.adab, '', '', '', '1. SAKIT', s.sakit]);
+            rows.push(['', '', '', '', '2. IZIN', s.izin]);
+            rows.push(['', '', '', '', '3. TANPA KET', s.alpha]);
+            rows.push([]);
+            rows.push(['', '', '', '', settings.tanggal]);
+            rows.push(['Orang tua / wali', '', 'Musyrif/Ustadz', '', 'Kepala Madrasah']);
+            rows.push([]);
+            rows.push([]);
+            rows.push(['', '', cls.musyrif, '', settings.kepala]);
+
+            const wsStudent = XLSX.utils.aoa_to_sheet(rows);
+            wsStudent['!cols'] = [{ wch: 16 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 14 }];
+            const safeSheetName = `${i + 1}. ${s.nama}`.substring(0, 30).replace(/[\/?*[\]]/g, '');
+            XLSX.utils.book_append_sheet(wb, wsStudent, safeSheetName);
+          });
+        }
+      });
+
+      const labelFile = allClasses ? 'SEMUA_KELAS' : getActiveClassObj().namaKelas;
+      const fileName = `ARSIP_RAPOR_TAHFIZH_${labelFile}_${settings.semester}_${settings.tp.replace('/', '-')}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+    }
+
+    function exportBackupJSON() {
+      const payload = { settings, classes, students, trash: trashList, certificates, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_Rapor_Sertifikat_Tahfizh_${settings.tp.replace('/', '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    let pendingJsonImport = null;
+
+    function handleImportBackupFile(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.students)) {
+            alert('Format file JSON tidak valid: daftar data santri (students) tidak ditemukan.');
+            return;
+          }
+
+          const isMultiClassOnline = Array.isArray(parsed.classes) && parsed.classes.length > 0;
+          const isSuper = authCreds && authCreds.role === 'SUPERADMIN';
+
+          pendingJsonImport = {
+            raw: parsed,
+            isMultiClassOnline,
+            fileName: file.name
+          };
+
+          const summaryEl = document.getElementById('import-json-summary');
+          const offlineTargetGroup = document.getElementById('import-offline-target-group');
+          const offlineTargetSel = document.getElementById('import-offline-target-class');
+          const modeSel = document.getElementById('import-json-mode');
+          const replaceOpt = document.getElementById('opt-import-replace');
+
+          modeSel.value = 'merge';
+          document.getElementById('import-replace-confirm-input').value = '';
+
+          if (isMultiClassOnline) {
+            offlineTargetGroup.style.display = 'none';
+            replaceOpt.style.display = isSuper ? 'block' : 'none';
+            replaceOpt.disabled = !isSuper;
+
+            const classNames = parsed.classes.map(c => c.namaKelas).join(', ');
+            summaryEl.innerHTML = `
+              <strong>File Terdeteksi:</strong> ${escapeHtml(file.name)}<br>
+              <strong>Format:</strong> Backup Versi Online (Multi-Kelas)<br>
+              <strong>Isi Data:</strong> ${parsed.classes.length} Kelas (${escapeHtml(classNames)}) • <strong>${parsed.students.length} Santri</strong>
+            `;
+          } else {
+            offlineTargetGroup.style.display = 'flex';
+            replaceOpt.style.display = 'none';
+            replaceOpt.disabled = true;
+
+            const offlineClassName = (parsed.settings && parsed.settings.kelas) ? String(parsed.settings.kelas).trim() : 'Kelas Offline';
+            const offlineMusyrif = (parsed.settings && parsed.settings.musyrif) ? String(parsed.settings.musyrif).trim() : '';
+
+            offlineTargetSel.innerHTML = '';
+            if (isSuper) {
+              const optNew = document.createElement('option');
+              optNew.value = '__CREATE_NEW__';
+              optNew.textContent = `➕ Buat Kelas Baru dari File ("${offlineClassName}"${offlineMusyrif ? ' — ' + offlineMusyrif : ''})`;
+              offlineTargetSel.appendChild(optNew);
+            }
+
+            classes.filter(c => !c.terkunci).forEach(c => {
+              const opt = document.createElement('option');
+              opt.value = c.id;
+              opt.textContent = `Gabungkan ke Kelas ${c.namaKelas} (${c.musyrif || 'Tanpa Musyrif'})`;
+              if (c.namaKelas.toLowerCase() === offlineClassName.toLowerCase()) {
+                opt.selected = true;
+              }
+              offlineTargetSel.appendChild(opt);
+            });
+
+            if (offlineTargetSel.options.length === 0) {
+              alert('Tidak ada kelas terbuka yang dapat menerima impor data. Pastikan Anda memiliki akses ke kelas yang tidak terkunci.');
+              return;
+            }
+
+            summaryEl.innerHTML = `
+              <strong>File Terdeteksi:</strong> ${escapeHtml(file.name)}<br>
+              <strong>Format:</strong> Backup Versi Offline (Kelas Tunggal: <strong>${escapeHtml(offlineClassName)}</strong>)<br>
+              <strong>Isi Data:</strong> <strong>${parsed.students.length} Santri</strong> siap diimpor ke database online.
+            `;
+          }
+
+          onImportJsonModeChange();
+          document.getElementById('import-json-modal').classList.add('open');
+        } catch (err) {
+          alert('Gagal membaca file JSON: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function onImportJsonModeChange() {
+      const mode = document.getElementById('import-json-mode').value;
+      const dupGroup = document.getElementById('import-duplicate-group');
+      const repGroup = document.getElementById('import-replace-confirm-group');
+
+      if (mode === 'replace') {
+        dupGroup.style.display = 'none';
+        repGroup.style.display = 'flex';
+      } else {
+        dupGroup.style.display = 'flex';
+        repGroup.style.display = 'none';
+      }
+    }
+
+    function closeImportJsonModal() {
+      pendingJsonImport = null;
+      document.getElementById('import-json-modal').classList.remove('open');
+    }
+
+    async function executeImportBackupJson() {
+      if (!pendingJsonImport) return;
+
+      const mode = document.getElementById('import-json-mode').value;
+      if (mode === 'replace') {
+        const typed = document.getElementById('import-replace-confirm-input').value.trim().toUpperCase();
+        if (typed !== 'TIMPA') {
+          alert('Konfirmasi belum sesuai. Ketik kata TIMPA dengan huruf kapital untuk melanjutkan.');
+          return;
+        }
+      }
+
+      const overwriteDuplicates = document.getElementById('import-duplicate-policy').value === 'overwrite';
+      const raw = pendingJsonImport.raw;
+      let normalizedPayload = {
+        settings: raw.settings || null,
+        classes: [],
+        students: []
+      };
+
+      if (pendingJsonImport.isMultiClassOnline) {
+        normalizedPayload.classes = raw.classes;
+        normalizedPayload.students = raw.students;
+      } else {
+        const targetChoice = document.getElementById('import-offline-target-class').value;
+        const offlineClassName = (raw.settings && raw.settings.kelas) ? String(raw.settings.kelas).trim() : 'Kelas Impor';
+        const offlineMusyrif = (raw.settings && raw.settings.musyrif) ? String(raw.settings.musyrif).trim() : '';
+
+        let resolvedClassId = targetChoice;
+        if (targetChoice === '__CREATE_NEW__') {
+          resolvedClassId = 'KLS-' + Date.now();
+          normalizedPayload.classes = [{
+            id: resolvedClassId,
+            namaKelas: offlineClassName,
+            musyrif: offlineMusyrif,
+            terkunci: false
+          }];
+        }
+
+        normalizedPayload.students = (raw.students || []).map((st, idx) => ({
+          id: st.id || ('STD-' + Date.now() + '-' + idx),
+          kelasId: resolvedClassId,
+          nama: st.nama,
+          surahs: st.surahs || [],
+          adab: st.adab || 'A',
+          sakit: Number(st.sakit) || 0,
+          izin: Number(st.izin) || 0,
+          alpha: Number(st.alpha) || 0
+        }));
+      }
+
+      const btn = document.getElementById('btn-execute-import-json');
+      btn.disabled = true;
+      btn.textContent = '⏳ Memproses Impor ke Cloud...';
+      setSyncState('busy', 'Mengimpor Backup...');
+
+      try {
+        const res = await callApi('importBackupJson', {
+          mode,
+          overwriteDuplicates,
+          backupData: normalizedPayload
+        });
+        applyCloudData(res);
+        updateSessionCache();
+        setSyncState('ok', 'Tersinkron');
+        closeImportJsonModal();
+        showToast(res.message || 'Backup JSON berhasil diimpor!');
+      } catch (err) {
+        setSyncState('err', 'Gagal Impor');
+        alert('Gagal mengimpor backup JSON: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Proses Impor Data';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
